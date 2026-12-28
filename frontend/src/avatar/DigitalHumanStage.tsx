@@ -25,6 +25,7 @@ export interface DigitalHumanStageProps {
   onSpeakEnd?: () => void;
   onSpeakStart?: () => void;
   onSpeakError?: (message: string) => void;
+  volume?: number;
   caption?: string;
   badge?: string;
   className?: string;
@@ -45,6 +46,7 @@ export function DigitalHumanStage({
   onSpeakEnd,
   onSpeakStart,
   onSpeakError,
+  volume = 1,
   caption,
   badge,
   className,
@@ -74,6 +76,7 @@ export function DigitalHumanStage({
       });
     return () => {
       disposed = true;
+      speakTokenRef.current++;
       adapter.destroy();
       adapterRef.current = null;
     };
@@ -89,7 +92,19 @@ export function DigitalHumanStage({
   }, [emotion]);
 
   useEffect(() => {
-    if (!speakRequest || speakRequest.id === lastSpeakRef.current) return;
+    adapterRef.current?.setVolume?.(volume);
+  }, [volume, scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind]);
+
+  useEffect(() => {
+    if (!speakRequest) {
+      if (lastSpeakRef.current) {
+        speakTokenRef.current++;
+        lastSpeakRef.current = 0;
+        adapterRef.current?.stopSpeaking();
+      }
+      return;
+    }
+    if (speakRequest.id === lastSpeakRef.current) return;
     lastSpeakRef.current = speakRequest.id;
     const adapter = adapterRef.current;
     if (!adapter) return;
