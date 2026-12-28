@@ -15,7 +15,7 @@ import type { DigitalHumanAdapter, DigitalHumanFactory } from './types';
  */
 const providers: Record<string, DigitalHumanFactory> = {
   placeholder: (options) => createPlaceholderAvatar({ speed: options.speed }),
-  live2d: () => createLive2dAvatar(),
+  live2d: (options) => createLive2dAvatar({ modelUrl: options.modelUrl }),
 };
 
 /** 运行时切换用的 localStorage key，优先级低于显式传入的 kind。 */
@@ -29,7 +29,7 @@ export interface DigitalHumanKindInfo {
 
 export const DIGITAL_HUMAN_KINDS: DigitalHumanKindInfo[] = [
   { kind: 'placeholder', label: '内置 Canvas 占位讲解员', note: '零依赖、离线可用，用于跑通链路' },
-  { kind: 'live2d', label: 'Live2D 官方 Haru（接待版本）', note: '官方女性接待员、自动眨眼/呼吸/物理与动作；TTS 驱动口型' },
+  { kind: 'live2d', label: 'Live2D 数字人', note: '内置多种官方示例形象；自动眨眼/呼吸/物理与动作，TTS 驱动口型' },
 ];
 
 export function readRuntimeKind(): string | null {
@@ -76,7 +76,7 @@ export function listDigitalHumans(): string[] {
 
 export function createDigitalHuman(
   kind?: string,
-  options: { speed?: number } = {},
+  options: { speed?: number; modelUrl?: string } = {},
 ): DigitalHumanAdapter {
   const requested = kind ?? readRuntimeKind() ?? (import.meta.env.VITE_DIGITAL_HUMAN as string | undefined);
   const resolved = requested && requested !== 'auto'
@@ -87,5 +87,5 @@ export function createDigitalHuman(
   if (!providers[resolved] && resolved !== 'placeholder') {
     console.warn(`[digital-human] 未注册的渲染器 "${resolved}"，已回退到 placeholder`);
   }
-  return factory({ speed: options.speed ?? 1 });
+  return factory({ speed: options.speed ?? 1, modelUrl: options.modelUrl });
 }

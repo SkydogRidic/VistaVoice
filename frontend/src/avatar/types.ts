@@ -67,4 +67,9 @@ export interface DigitalHumanAdapter {
   destroy(): void;
 }
 
-export type DigitalHumanFactory = (options: { speed: number }) => DigitalHumanAdapter;
+export interface DigitalHumanFactoryOptions {
+  speed: number;
+  modelUrl?: string;
+}
+
+export type DigitalHumanFactory = (options: DigitalHumanFactoryOptions) => DigitalHumanAdapter;

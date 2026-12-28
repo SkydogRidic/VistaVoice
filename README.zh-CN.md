@@ -11,7 +11,7 @@ X-Juan 是一个可本机运行的参考项目：把景区知识库问答、RAG�
 - **多景区 RAG**：每个景区有独立知识库，支持文档上传、切块、审核、版本、检索和引用来源。演示数据包括灵山胜境和拈花湾禅意小镇。
 - **流式 AI 对话**：`POST /api/public/ask/stream`（SSE），带会话历史；模型自己决定这一轮要不要查知识库、查什么，再据此作答。
 - **单轮问答接口**：`POST /api/public/ask`，用于简单接入和评测。
-- **数字人**：Live2D 官方 Haru 接待员模型，带自动眨眼、呼吸、物理、官方动作和由音频驱动的口型。
+- **数字人**：每个景区可从 4 款官方 Live2D 示例角色（Haru、Hiyori、Natori、Mark）中选择，带自动眨眼、呼吸、物理、动作和由音频驱动的口型。
 - **语音输出**：WSL 里的本机 F5-TTS v1 Base worker，支持零样本声音克隆；另可选豆包声音复刻。上传 WAV 后会用本机 faster-whisper 自动识别参考文字（保存前可修改），不需要手写文字稿。每条声线独立保存并绑定到景区。
 - **语音输入**：浏览器录音 → 本机 faster-whisper large-v3 转写 → 可编辑文本 → 发送。
 - **游客端体验**：欢迎页、对话、路线推荐与讲解播放、景点详情和定位助手。
@@ -199,6 +199,25 @@ powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
 
 手动开发时，可在 `backend/` 运行 `uvicorn app.main:app --host 127.0.0.1 --port 8765`，在 `frontend/` 运行 `npm run dev`；需要语音时，在 WSL 中运行 `bash backend/scripts/local_tts_wsl.sh start`。
 
+## 数字人形象
+
+打开 `/admin/avatar`，选择景区，然后从 4 款内置 Live2D 角色中选择：
+
+- **Haru** — 女，职业接待（推荐名称：小娟）
+- **Hiyori** — 女，亲和/学院风（推荐名称：日和）
+- **Natori** — 男，正式西装/司仪风（推荐名称：名执）
+- **Mark** — 男，卡通风（推荐名称：马克）
+
+点选角色会预填推荐名称、开场白和语速，仍可修改；点「保存」后写入该景区。每个景区的选择独立保存。声线绑定仍在 `/admin/voices` 管理。
+
+Live2D 示例模型文件**不随本仓库再分发**（Live2D Free Material License 限制再分发素材本身）。克隆项目后运行一次脚本，下载官方 runtime 文件和预览图到被 Git 忽略的 `frontend/public/avatar/live2d/models/`、`frontend/public/avatar/live2d/previews/`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\download-avatar-models.ps1
+```
+
+也可以双击 `下载数字人模型.bat`。脚本从 Live2D 官方的样例数据服务器下载；使用即表示同意 [Live2D 无偿提供素材使用授权协议](https://www.live2d.com/eula/live2d-free-material-license-agreement_cn.html) 和 [Live2D Cubism 示例数据利用条件](https://www.live2d.com/eula/live2d-sample-model-terms_cn.html)。如果 Vite 已启动，下载后重启 dev server 再刷新页面。
+
 ## 修改讲解员人设
 
 基础系统提示词是普通的 skill 文件，不在 Python 代码里：
@@ -222,7 +241,7 @@ npm test
 npm run build
 ```
 
-`npm test` 运行 Vitest 单元测试（8 项）。`frontend/test/` 里的浏览器验收脚本是可选的，需要演示服务正在运行并安装 Microsoft Edge；截图输出到被忽略的 `frontend/test-output/`。
+`npm test` 运行 Vitest 单元测试。`frontend/test/` 里的浏览器验收脚本是可选的，需要演示服务正在运行并安装 Microsoft Edge；截图输出到被忽略的 `frontend/test-output/`。
 
 ### 评测
 
@@ -242,7 +261,7 @@ cd backend
 .
 ├─ README.md / README.zh-CN.md
 ├─ LICENSE
-├─ start-demo.ps1 / stop-demo.ps1 / *.bat
+├─ start-demo.ps1 / stop-demo.ps1 / download-avatar-models.ps1 / *.bat
 ├─ backend/
 │  ├─ app/                 FastAPI 应用：路由、服务、schema
 │  ├─ scripts/             seed、F5 worker、评测脚本
@@ -253,7 +272,7 @@ cd backend
 │  └─ config.yaml / requirements*.txt
 ├─ frontend/
 │  ├─ src/                 React 页面、API 客户端、数字人和管理后台
-│  ├─ public/avatar/       Live2D Haru 模型和资源
+│  ├─ public/avatar/       Live2D Core + 本机下载的模型/预览图
 │  └─ test/                可选 Playwright 浏览器验收
 └─ samples/                本机声音样本（Git 忽略）
 ```
@@ -278,7 +297,8 @@ cd backend
 
 | 组件 | 用途 | 许可证 / 来源 |
 | --- | --- | --- |
-| Live2D Cubism Core 和 Haru 示例模型 | Live2D 数字人 | Live2D Free Material License / Cubism Sample Data Terms；见 `frontend/public/avatar/live2d/haru-greeter/ReadMe.txt` 和 <https://www.live2d.com/en/learn/sample/haru-receptionist/> |
+| Live2D Cubism Core | Live2D 运行时 | Live2D Proprietary Software License（可再分发代码） |
+| Live2D 示例模型（Haru、Hiyori、Natori、Mark） | 数字人角色 | 由 `download-avatar-models.ps1` 下载到本机，**不再随仓库提交**；受 Live2D Free Material License / Cubism Sample Data Terms 约束 |
 | F5-TTS 代码 | TTS 实现 | MIT — <https://github.com/SWivid/F5-TTS> |
 | F5-TTS v1 Base 权重 | 语音合成模型 | **CC-BY-NC-4.0**（非商用）— <https://huggingface.co/SWivid/F5-TTS> |
 | Vocos mel-24kHz | 声码器权重 | MIT — <https://huggingface.co/charactr/vocos-mel-24khz> |
