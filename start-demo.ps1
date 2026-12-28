@@ -1,4 +1,4 @@
-# 景区智搜 · 一键启动演示环境
+﻿# 景区智搜 · 一键启动演示环境
 # 用法：  powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 #         powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -NoBrowser
 # 停止：  powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
