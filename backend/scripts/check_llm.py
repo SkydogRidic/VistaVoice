@@ -64,7 +64,7 @@ def main() -> int:
         if not (settings["api_base"] and settings["model"]):
             print("        请在 config.yaml 填写 llm.api_base 与 llm.model 后重试。")
         else:
-            print(f"        缺少密钥：双击 设置模型密钥.bat，或在 config.yaml 填 llm.api_key、"
+            print(f"        缺少密钥：双击 set-model-key.bat，或在 config.yaml 填 llm.api_key、"
                   f"或设置环境变量 {API_KEY_ENV}。")
         print("        DeepSeek: https://api.deepseek.com/v1  / deepseek-chat")
         print("        Qwen    : https://dashscope.aliyuncs.com/compatible-mode/v1 / qwen-plus")
