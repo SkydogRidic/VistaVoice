@@ -55,7 +55,7 @@ FastAPI 后端（backend/app/） ───── SQLite（backend/data/xiaojuan.
 | 磁盘 | 约 10–15 GB 空余，给模型、WSL 环境和依赖 |
 | 网络 | 需要下载 Python/npm 包、模型，并访问外部大模型 API |
 
-本机 F5-TTS worker 需要 WSL 里带 CUDA 的 PyTorch 环境。强烈建议使用 GPU；没有 CUDA 时会很慢。只用文字问答时不依赖语音 worker。
+本机 F5-TTS worker 需要 WSL 里带 CUDA 的 PyTorch 环境。强烈建议使用 GPU；没有 CUDA 时会非常慢。只用文字问答时不依赖语音 worker。
 
 ## 安装配置（Windows + WSL2）
 
