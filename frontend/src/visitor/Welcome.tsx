@@ -57,6 +57,8 @@ export function Welcome() {
               areaName: sceneInfo.name,
               avatarName: sceneInfo.avatar?.name,
               welcomeText: sceneInfo.welcome_text,
+              appearance: sceneInfo.avatar?.appearance,
+              outfit: sceneInfo.avatar?.outfit,
               voice: sceneInfo.avatar?.voice ?? null,
             }}
             state="idle"

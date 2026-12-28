@@ -1,28 +1,31 @@
 import * as PIXI from 'pixi.js';
 import { Live2DModel } from 'pixi-live2d-display/cubism4';
 import { apiBase } from '../api/http';
+import { DEFAULT_AVATAR_PRESET } from './presets';
 import type {
   AvatarSceneContext, AvatarState, DigitalHumanAdapter, Emotion, SpeakPayload,
 } from './types';
 
 /**
- * 官方 Live2D 示例「Haru（受付版本）」。
+ * Live2D 数字人渲染器：加载选定形象对应的官方示例模型，口型由后端 TTS 音频
+ * 实时能量驱动，说话时从该模型可用的非待机动作中随机播放。
  *
- * 来源：https://www.live2d.com/en/learn/sample/haru-receptionist/
- * 模型：Live2D Inc.；许可：Live2D Free Material License（见 public/avatar/live2d/haru-greeter/ReadMe.txt）。
- * 这个模型有完整的脸部/身体变形器、物理头发、自动眨眼与 26 段官方 motion，不再使用之前
- * 27 张透明 PNG 手动拼出来的手臂层。口型由后端 TTS 音频实时能量驱动，说话时切官方动作。
+ * 模型文件不随仓库分发，由根目录的 download-avatar-models.ps1 下载到本地忽略目录。
+ * Live2D 示例模型由 Live2D Inc. 提供，使用需遵守 Free Material License 和 Sample Data Terms。
  */
 
 Live2DModel.registerTicker(PIXI.Ticker);
 
-const MODEL_URL = '/avatar/live2d/haru-greeter/haru_greeter_t05.model3.json';
 const SILENCE_GATE = 0.018;
 const MOUTH_RANGE = 0.065;
-const IDLE_MOTION_INDEX = 0;
-const SPEAK_MOTION_COUNT = 26;
 
-export function createLive2dAvatar(): DigitalHumanAdapter {
+interface MotionRef {
+  group: string;
+  index: number;
+}
+
+export function createLive2dAvatar(options: { modelUrl?: string } = {}): DigitalHumanAdapter {
+  const modelUrl = options.modelUrl || DEFAULT_AVATAR_PRESET.modelUrl;
   let host: HTMLElement | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let chip: HTMLDivElement | null = null;
@@ -40,7 +43,9 @@ export function createLive2dAvatar(): DigitalHumanAdapter {
   let mouthValue = 0;
   let mouthState = 'closed';
   let lastMouthState = 'closed';
-  let currentMotion = IDLE_MOTION_INDEX;
+  let idleMotion: MotionRef = { group: '', index: 0 };
+  let speakMotions: MotionRef[] = [];
+  let currentMotion = 'idle';
 
   let audioContext: AudioContext | null = null;
   let activeSource: AudioBufferSourceNode | null = null;
@@ -61,7 +66,7 @@ export function createLive2dAvatar(): DigitalHumanAdapter {
     canvas.dataset.mouthState = mouthState;
     canvas.dataset.audioEnergy = energy.toFixed(4);
     canvas.dataset.mouth = mouthValue.toFixed(3);
-    canvas.dataset.action = currentMotion === IDLE_MOTION_INDEX ? 'idle' : `haru_m${String(currentMotion).padStart(2, '0')}`;
+    canvas.dataset.action = currentMotion;
     if (activeAnalyser) canvas.dataset.rendererReady = 'true';
   };
 
@@ -89,16 +94,16 @@ export function createLive2dAvatar(): DigitalHumanAdapter {
   };
 
   const startIdleMotion = () => {
-    currentMotion = IDLE_MOTION_INDEX;
+    currentMotion = 'idle';
     if (!model) return;
-    void model.motion('', IDLE_MOTION_INDEX, 1).catch(() => undefined);
+    void model.motion(idleMotion.group, idleMotion.index, 1).catch(() => undefined);
   };
 
   const startSpeakingMotion = () => {
-    if (!model) return;
-    const index = 1 + Math.floor(Math.random() * SPEAK_MOTION_COUNT);
-    currentMotion = index;
-    void model.motion('', index, 2).catch(() => undefined);
+    if (!model || !speakMotions.length) return;
+    const picked = speakMotions[Math.floor(Math.random() * speakMotions.length)];
+    currentMotion = `motion:${picked.group || 'default'}:${picked.index}`;
+    void model.motion(picked.group, picked.index, 2).catch(() => undefined);
   };
 
   const haltPlayback = () => {
@@ -209,12 +214,29 @@ export function createLive2dAvatar(): DigitalHumanAdapter {
         autoDensity: true, resolution, sharedTicker: true,
       });
       try {
-        const loaded = await Live2DModel.from(MODEL_URL, { autoInteract: false });
+        const loaded = await Live2DModel.from(modelUrl, { autoInteract: false });
         if (destroyed) {
           loaded.destroy();
           return;
         }
         model = loaded;
+        const motionManager = model.internalModel.motionManager as unknown as {
+          definitions?: Record<string, unknown[]>;
+        };
+        const definitions = motionManager.definitions ?? {};
+        const allMotions: MotionRef[] = Object.entries(definitions).flatMap(([group, list]) =>
+          (Array.isArray(list) ? list : []).map((_, index) => ({ group, index })));
+        const idleGroup = Object.keys(definitions).find((group) => group === 'Idle' && definitions[group]?.length);
+        if (idleGroup) {
+          idleMotion = { group: idleGroup, index: 0 };
+          speakMotions = allMotions.filter((item) => item.group !== idleGroup);
+        } else if (allMotions.length) {
+          idleMotion = allMotions[0];
+          speakMotions = allMotions.slice(1);
+        } else {
+          idleMotion = { group: '', index: 0 };
+          speakMotions = [];
+        }
         // 口型完全由我们的 TTS 能量驱动，关闭库自带的随机口型/唇形参数。
         const internal = model.internalModel as unknown as { lipSync: boolean };
         internal.lipSync = false;
@@ -357,6 +379,9 @@ export function createLive2dAvatar(): DigitalHumanAdapter {
       canvas = null;
       chip = null;
       sceneContext = null;
+      idleMotion = { group: '', index: 0 };
+      speakMotions = [];
+      currentMotion = 'idle';
       ready = false;
     },
   };

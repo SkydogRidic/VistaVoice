@@ -20,6 +20,10 @@ frontend/.env.*.local
 frontend/test-output/*
 !frontend/test-output/.gitkeep
 
+# Live2D sample models and official preview images are downloaded locally, not redistributed
+frontend/public/avatar/live2d/models/
+frontend/public/avatar/live2d/previews/
+
 # Generated evaluation reports
 backend/eval/*report*.json
 backend/eval/ablation.json

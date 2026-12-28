@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createDigitalHuman, digitalHumanKindLabel, resolveDigitalHumanKind } from './registry';
+import { resolveAvatarPreset } from './presets';
 import type { AvatarSceneContext, AvatarState, DigitalHumanAdapter, Emotion } from './types';
 
 const STATE_LABELS: Record<AvatarState, string> = {
@@ -57,7 +58,8 @@ export function DigitalHumanStage({
 
   useEffect(() => {
     if (!scene || !hostRef.current) return;
-    const adapter = createDigitalHuman(kind, { speed: 1 });
+    const preset = resolveAvatarPreset(scene.appearance);
+    const adapter = createDigitalHuman(kind, { speed: 1, modelUrl: preset.modelUrl });
     adapterRef.current = adapter;
     let disposed = false;
     adapter
@@ -76,7 +78,7 @@ export function DigitalHumanStage({
       adapterRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene?.areaId, scene?.avatarName, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind]);
+  }, [scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind]);
 
   useEffect(() => {
     adapterRef.current?.setState(state);
@@ -118,8 +120,11 @@ export function DigitalHumanStage({
   useEffect(() => () => adapterRef.current?.stopSpeaking(), []);
 
   const activeKind = resolveDigitalHumanKind(kind);
+  const preset = resolveAvatarPreset(scene?.appearance);
   const badgeText =
-    badge ?? (activeKind === 'placeholder' ? '数字人接入预留位 · placeholder' : `渲染器 · ${digitalHumanKindLabel(activeKind)}`);
+    badge ?? (activeKind === 'placeholder'
+      ? '数字人接入预留位 · placeholder'
+      : activeKind === 'live2d' ? `Live2D · ${preset.title}` : `渲染器 · ${digitalHumanKindLabel(activeKind)}`);
 
   return (
     <div className={`stage-card ${className ?? ''}`} data-dh-kind={activeKind}>

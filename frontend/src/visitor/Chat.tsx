@@ -4,6 +4,7 @@ import { publicApi } from '../api/endpoints';
 import { streamAsk } from '../api/sse';
 import type { AskDone, ChunkDetail, Citation, Hit } from '../api/types';
 import { DigitalHumanStage, type SpeakRequest } from '../avatar/DigitalHumanStage';
+import { resolveAvatarPreset } from '../avatar/presets';
 import type { AvatarState, Emotion } from '../avatar/types';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
@@ -449,6 +450,7 @@ export function Chat() {
         : '在线';
   const isPendingMessage = (msg: ChatMsg) =>
     msg.role === 'assistant' && Boolean(msg.streaming || msg.rendering);
+  const avatarPreset = resolveAvatarPreset(avatar?.appearance);
 
   return (
     <div>
@@ -479,7 +481,7 @@ export function Chat() {
               <span className="chip muted">情绪 · {emotionLabel(emotion)}</span>
             </div>
             <p style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-              {avatar?.appearance || '形象配置来自管理端数字人档案。'}
+              {avatar ? `${avatarPreset.title} · ${avatarPreset.gender} · ${avatarPreset.style}` : '形象配置来自管理端数字人档案。'}
               {avatar?.outfit ? ` · ${avatar.outfit}` : ''}
             </p>
             <button type="button" className="btn btn-sm btn-ghost" onClick={triggerProactive} disabled={proactiveBusy}>

@@ -11,7 +11,7 @@ X-Juan is a locally runnable reference project for a scenic-area knowledge-base 
 - **Multi-area RAG** — independent knowledge bases per scenic area, document upload, chunking, review, versioning, search and source citations. The demo includes 灵山胜境 and 拈花湾禅意小镇.
 - **Streaming AI guide** — `POST /api/public/ask/stream` (SSE) with conversation history and model-directed knowledge-base search via a tool call.
 - **Single-turn Q&A API** — `POST /api/public/ask` for simple integrations and evaluation.
-- **Digital human** — Live2D official Haru receptionist model with automatic blinking, breathing, physics, motions and audio-driven lip sync.
+- **Digital human** — choose one of four official Live2D sample characters (Haru, Hiyori, Natori, Mark) for each scenic area, with automatic blinking, breathing, physics, motions and audio-driven lip sync.
 - **Voice** — a local F5-TTS v1 Base worker in WSL for zero-shot voice cloning, plus an optional Doubao voice-cloning provider. Uploading a WAV automatically produces the reference transcript with local faster-whisper (editable before saving), so no handwritten transcript is required. Voice profiles are stored independently and bound to a scenic area.
 - **Speech input** — browser recording → local faster-whisper large-v3 transcription → editable text → send.
 - **Visitor experience** — welcome page, chat, route recommendations with guided playback, point-of-interest pages and location helpers.
@@ -199,6 +199,25 @@ powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
 
 For manual development start `uvicorn app.main:app --host 127.0.0.1 --port 8765` from `backend/`, `npm run dev` from `frontend/`, and, if wanted, `bash backend/scripts/local_tts_wsl.sh start` inside WSL.
 
+## Digital human avatars
+
+Open `/admin/avatar`, select a scenic area, and choose from four built-in Live2D characters:
+
+- **Haru** — female, professional reception (default name 小娟)
+- **Hiyori** — female, friendly/student style (default name 日和)
+- **Natori** — male, formal suit/ceremony style (default name 名执)
+- **Mark** — male, cartoon style (default name 马克)
+
+Selecting a character prefills its recommended name, opening line and speech speed; edit them if you like and click **Save**. Each scenic area stores its own selection. Voice bindings are managed separately in `/admin/voices`.
+
+Live2D sample model files are **not redistributed in this repository** (the Live2D Free Material License restricts redistribution of the material itself). After cloning, run this once to download the official runtime files and preview images into the gitignored `frontend/public/avatar/live2d/models/` and `frontend/public/avatar/live2d/previews/` folders:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\download-avatar-models.ps1
+```
+
+or double-click `下载数字人模型.bat`. The script downloads from the official Live2D sample-data server; by using it you agree to the [Live2D Free Material License Agreement](https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html) and [Live2D Cubism Sample Data Terms](https://www.live2d.com/eula/live2d-sample-model-terms_en.html). Restart the Vite dev server after downloading if it was already running, then refresh the page.
+
 ## Customising the guide persona
 
 The base system prompt is an ordinary skill file, not Python code:
@@ -222,7 +241,7 @@ npm test
 npm run build
 ```
 
-`npm test` runs the Vitest suite (8 tests). The optional browser acceptance scripts in `frontend/test/` expect the demo servers to be running and Microsoft Edge; screenshot output goes to the gitignored `frontend/test-output/` folder.
+`npm test` runs the Vitest suite. The optional browser acceptance scripts in `frontend/test/` expect the demo servers to be running and Microsoft Edge; screenshot output goes to the gitignored `frontend/test-output/` folder.
 
 ### Evaluation
 
@@ -242,7 +261,7 @@ These call a configured real LLM and are not part of the offline unit test suite
 .
 ├─ README.md / README.zh-CN.md
 ├─ LICENSE
-├─ start-demo.ps1 / stop-demo.ps1 / *.bat
+├─ start-demo.ps1 / stop-demo.ps1 / download-avatar-models.ps1 / *.bat
 ├─ backend/
 │  ├─ app/                 FastAPI app: routers, services, schema
 │  ├─ scripts/             seed, F5 worker, evaluation helpers
@@ -253,7 +272,7 @@ These call a configured real LLM and are not part of the offline unit test suite
 │  └─ config.yaml / requirements*.txt
 ├─ frontend/
 │  ├─ src/                 React pages, API client, avatars and admin console
-│  ├─ public/avatar/       Live2D Haru model and resources
+│  ├─ public/avatar/       Live2D Core plus locally downloaded models/previews
 │  └─ test/                optional Playwright browser checks
 └─ samples/                local voice samples (gitignored)
 ```
@@ -278,7 +297,8 @@ This license does **not** override the terms of third-party components, model we
 
 | Component | Use | License / source |
 | --- | --- | --- |
-| Live2D Cubism Core and Haru sample model | Live2D avatar | Live2D Free Material License / Cubism Sample Data Terms — see `frontend/public/avatar/live2d/haru-greeter/ReadMe.txt` and <https://www.live2d.com/en/learn/sample/haru-receptionist/> |
+| Live2D Cubism Core | Live2D runtime | Live2D Proprietary Software License (redistributable code) |
+| Live2D sample models (Haru, Hiyori, Natori, Mark) | Digital human characters | Downloaded locally by `download-avatar-models.ps1`; **not committed to this repository**. Subject to Live2D Free Material License / Cubism Sample Data Terms |
 | F5-TTS code | TTS implementation | MIT — <https://github.com/SWivid/F5-TTS> |
 | F5-TTS v1 Base weights | Speech synthesis model | **CC-BY-NC-4.0** (non-commercial) — <https://huggingface.co/SWivid/F5-TTS> |
 | Vocos mel-24kHz | Vocoder weights | MIT — <https://huggingface.co/charactr/vocos-mel-24khz> |
