@@ -1,4 +1,4 @@
-﻿# 景区智搜 · 一键启动演示环境
+# 景区智搜 · 一键启动演示环境
 # 用法：  powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 #         powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -NoBrowser
 # 停止：  powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
@@ -167,7 +167,6 @@ Write-Host ("  接口文档        {0}/docs" -f $B)
 Write-Host '------------------------------------------------------------' -ForegroundColor DarkGray
 Write-Host '  提示：' -ForegroundColor DarkGray
 Write-Host '   · 对话页若回答像原文摘录，说明还没配大模型密钥（去后台「模型设置」填）' -ForegroundColor DarkGray
-Write-Host '   · XMOV 3D / 豆包声线：登录后台 →「数字人」页配置（不再单开游客端联调台）' -ForegroundColor DarkGray
 Write-Host '   · 停止：双击根目录的 停止演示.bat（或运行 stop-demo.ps1）' -ForegroundColor DarkGray
 Write-Host '============================================================' -ForegroundColor DarkGray
 

@@ -18,7 +18,7 @@ export function EntryPage() {
         </div>
         <div className="entry-kicker">景区智搜 · 数字人 AI 导游</div>
         <h1 className="entry-title">请选择入口</h1>
-        <p className="entry-sub">游客端用来体验数字人导览；管理员端配置数字人形象、XMOV 3D、声音与知识库。</p>
+        <p className="entry-sub">游客端用来体验数字人导览；管理员端配置数字人形象、声音与知识库。</p>
         <div className="entry-choices">
           <Link to="/visitor/welcome" className="entry-choice visitor">
             <span className="entry-choice-icon">◉</span>
@@ -29,7 +29,7 @@ export function EntryPage() {
           <Link to={user ? '/admin/dashboard' : '/admin/login'} className="entry-choice admin">
             <span className="entry-choice-icon">⚙</span>
             <h2>管理员端</h2>
-            <p>在后台配置数字人形象、XMOV 3D 接入、豆包声线与模型。</p>
+            <p>在后台配置数字人形象、声音库、技能与模型。</p>
             <span className="entry-choice-cta">{user ? '进入管理后台 →' : '管理员登录 →'}</span>
           </Link>
         </div>

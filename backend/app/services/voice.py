@@ -3,7 +3,7 @@
 
 一条 voice_profile 就是一个独立音色，创建后不会因为再训练或切换而改写。
 训练调用火山引擎豆包语音 V3 的 voice_clone / get_voice；合成走单向流式
-TTS（seed-icl-2.0）用于后台试听，以及 XMOV 不可用时的 2D 后备链路。
+TTS（seed-icl-2.0）用于后台试听，以及 Live2D 讲解员的语音播放。
 
 凭据只从 config.voice 或环境变量读取，接口返回永远不带密钥。
 """
@@ -131,25 +131,6 @@ def provider_status() -> dict:
     }
 
 
-def xmov_provider_config(model: str | None = None) -> dict:
-    """把后台声音凭据里的火山 AppID / Access Token 组成 XMOV HSPro2 的 provider_config。"""
-    auth = auth_settings()
-    app_id = str(auth.get("app_id") or "").strip()
-    access_token = str(auth.get("access_token") or "").strip()
-    if not app_id or not access_token:
-        return {}
-    config = {"app_id": app_id, "access_token": access_token}
-    # XMOV 的 cluster 对应火山 TTS 的模型资源 ID；复刻 2.0 音色必须走 seed-icl-2.0，
-    # 否则即使 AppID/AccessToken 正确，也会返回 TTSA_ERROR 2003。
-    if model:
-        config["cluster"] = model
-        if str(model).startswith("seed-"):
-            # 火山 V3 声音复刻资源需要走双向流式 WebSocket；HSPro2 的默认
-            # api_url 是平台旧地址，自定义火山凭据时需要显式指定 V3 地址。
-            config["api_url"] = "wss://openspeech.bytedance.com/api/v3/tts/bidirection"
-    return config
-
-
 def _training_headers(model: str, auth: dict | None = None) -> dict:
     auth = auth or auth_settings()
     headers = {"Content-Type": "application/json", "X-Api-Request-Id": str(uuid.uuid4())}
@@ -207,11 +188,6 @@ def _voice_payload(row: sqlite3.Row | dict) -> dict:
     data["authorized"] = bool(data.get("authorized"))
     data["sample_attached"] = bool(data.get("sample_file"))
     data.pop("sample_file", None)
-    if data.get("provider") == PROVIDER:
-        data["xmov_provider"] = "HSPro2"
-        config = xmov_provider_config(str(data.get("model") or ""))
-        if config:
-            data["xmov_provider_config"] = config
     return data
 
 
@@ -684,7 +660,7 @@ def list_ready(conn: sqlite3.Connection) -> list[dict]:
 
 
 def voice_for_runtime(conn: sqlite3.Connection, voice_ref: str) -> dict | None:
-    """给前端 XMOV 用：只给非敏感的供应商/音色标识，不带豆包密钥。"""
+    """给前端数字人用：只给非敏感的供应商/音色标识，不带豆包密钥。"""
     if not voice_ref:
         return None
     found = conn.execute(
@@ -693,7 +669,6 @@ def voice_for_runtime(conn: sqlite3.Connection, voice_ref: str) -> dict | None:
     if not found or found["status"] != "ready":
         return None
     item = dict(found)
-    item["xmov_provider"] = "HSPro2" if item["provider"] == PROVIDER else ""
     item["language"] = "zh"
     return item
 

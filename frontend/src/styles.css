@@ -801,6 +801,21 @@ input, textarea, select { font-family: inherit; }
   background: #0a1628; color: var(--admin-muted); font-size: 12.5px; font-weight: 600; cursor: pointer;
 }
 .voice-mode-btn[aria-selected='true'] { color: var(--accent); border-color: rgba(43, 227, 245, .5); background: rgba(43, 227, 245, .12); }
+.voice-billing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.voice-billing-option {
+  display: block; width: 100%; text-align: left; cursor: pointer; font: inherit;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--admin-line);
+  background: rgba(4, 12, 25, .35); color: var(--admin-muted);
+}
+.voice-billing-option:hover { border-color: rgba(43, 227, 245, .35); }
+.voice-billing-option[aria-pressed='true'] { border-color: rgba(43, 227, 245, .55); background: rgba(43, 227, 245, .12); }
+.voice-billing-option b { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text); }
+.voice-billing-option span { display: block; font-size: 12px; line-height: 1.7; }
+.voice-billing-option code, .voice-billing-help code { color: var(--accent); }
+.voice-billing-help {
+  padding: 10px 12px; border: 1px solid var(--admin-line); border-radius: 10px;
+  background: rgba(4, 12, 25, .28); color: var(--admin-muted); font-size: 12px; line-height: 1.7;
+}
 
 .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; font-size: 12.5px; color: var(--admin-muted); }
 
@@ -881,105 +896,9 @@ input, textarea, select { font-family: inherit; }
   .quickbar { overflow-x: auto; flex-wrap: nowrap; }
 }
 
-/* ============================================================
-   数字人联调台（XMOV 云 3D）· /visitor/avatar-lab
-   ============================================================ */
-.page-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-.lab-entry {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 10px;
-  font-size: 12.5px;
-  color: var(--muted);
-  text-decoration: none;
-  border-bottom: 1px dashed var(--line);
-}
-.lab-entry:hover { color: var(--pine); border-bottom-color: var(--pine); }
-
-.lab-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 18px; align-items: start; }
-.lab-stage-card { padding: 14px; }
-.lab-stage {
-  position: relative;
-  height: 560px;
-  border-radius: 16px;
-  overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 50% 0%, #f3f7f4 0%, #e6efea 55%, #dbe8e2 100%);
-  border: 1px solid var(--line);
-}
-.lab-host { position: absolute; inset: 0; }
-.lab-state {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid var(--line);
-  z-index: 3;
-}
-.lab-state.is-speaking { color: #fff; background: var(--pine); border-color: var(--pine); }
-.lab-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-
-.lab-panel { padding: 18px; }
-.lab-panel h3 { font-size: 15px; }
-.lab-hint { color: var(--muted); font-size: 12.5px; margin: 6px 0 12px; }
-.lab-hint.ok { color: var(--ok); margin: 8px 0 0; }
-.lab-field { display: block; margin-bottom: 10px; }
-.lab-field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-.lab-field input,
-.lab-textarea {
-  width: 100%;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: #fff;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-}
-.lab-field input:focus,
-.lab-textarea:focus { outline: 2px solid var(--pine-soft); border-color: var(--pine); }
-.lab-textarea { resize: vertical; line-height: 1.65; }
-.lab-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.lab-presets { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-.chip.is-active { background: var(--pine-soft); color: var(--pine-dk); border-color: var(--pine); }
-
-.lab-log {
-  max-height: 190px;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 10px 12px;
-  background: #fbfdfc;
-  font-size: 12px;
-}
-.lab-log-row { display: flex; gap: 8px; padding: 2px 0; color: var(--muted); }
-.lab-log-row.is-warn { color: #9a6b12; }
-.lab-log-row.is-error { color: var(--bad); }
-.lab-log-time { color: #9db3ad; flex: none; font-variant-numeric: tabular-nums; }
-
-/* XMOV 舞台容器：静态立绘兜底 + 状态胶囊（`position` 交给宿主，避免覆盖 .lab-host / .dh-host 的定位） */
-.xmov-host { overflow: hidden; }
-.xmov-fallback {
-  position: absolute;
-  left: 50%;
-  bottom: -2%;
-  transform: translateX(-50%);
-  height: 104%;
-  width: auto;
-  max-width: none;
-  object-fit: contain;
-  pointer-events: none;
-  transition: opacity 0.35s ease;
-  filter: drop-shadow(0 18px 26px rgba(15, 45, 40, 0.16));
-}
-.xmov-fallback.is-hidden { opacity: 0; }
-.xmov-chip {
+/* 数字人舞台容器与状态胶囊 */
+.dh-host { overflow: hidden; }
+.dh-chip {
   position: absolute;
   left: 12px;
   bottom: 12px;
@@ -995,112 +914,20 @@ input, textarea, select { font-family: inherit; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.xmov-chip[data-tone='busy'] { color: var(--pine-dk); border-color: var(--pine); }
-.xmov-chip[data-tone='online'] { color: var(--ok); border-color: rgba(31, 138, 91, 0.35); }
-.xmov-chip[data-tone='warn'] { color: #9a6b12; border-color: rgba(185, 138, 60, 0.4); background: var(--gold-soft); }
-
-@media (max-width: 1024px) {
-  .lab-grid { grid-template-columns: 1fr; }
-  .lab-stage { height: 420px; }
-}
-
-/* 真机（XMOV）舞台：字幕收成一行气泡，别挡住人物 */
-.stage-card[data-dh-kind='xmov'] .stage-caption {
+.dh-chip[data-tone='busy'] { color: var(--pine-dk); border-color: var(--pine); }
+.dh-chip[data-tone='online'] { color: var(--ok); border-color: rgba(31, 138, 91, 0.35); }
+.dh-chip[data-tone='warn'] { color: #9a6b12; border-color: rgba(185, 138, 60, 0.4); background: var(--gold-soft); }
+.stage-frame .dh-chip {
   left: auto;
   right: 14px;
-  bottom: 12px;
-  transform: none;
-  max-width: min(72%, 420px);
-  padding: 7px 12px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  text-align: left;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.stage-card[data-dh-kind='xmov'] .stage-badge { font-size: 11px; padding: 3px 9px; }
-.stage-card[data-dh-kind='xmov'] .stage-state { font-size: 11px; }
-
-/* 游客端舞台里，字幕两行封顶、状态胶囊缩小，尽量少挡人物 */
-.stage-card[data-dh-kind='xmov'] .stage-caption {
-  -webkit-line-clamp: 2;
-}
-.stage-frame .xmov-chip {
+  bottom: auto;
+  top: 46px;
   font-size: 10.5px;
   padding: 2px 8px;
   opacity: 0.94;
 }
 
-/* 游客端：状态胶囊移到右上（在「待机」下方），避免和字幕气泡重叠 */
-.stage-frame .xmov-chip {
-  left: auto;
-  right: 14px;
-  bottom: auto;
-  top: 46px;
-}
-
-/* XMOV 3D 画布单独一层，SDK 只清它自己的节点，立绘与状态胶囊不受影响 */
-/* XMOV SDK 会把容器的 inline style 改成 position:relative;overflow:hidden，
-   所以必须用 width/height 100% 保底，不能只靠 inset:0（否则容器会塌成 0 高、画面隐形）。 */
-.xmov-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  z-index: 0;
-  isolation: isolate;
-}
-.xmov-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 20px;
-  background: rgba(8, 22, 28, 0.62);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 650;
-  text-align: center;
-  pointer-events: none;
-}
-.xmov-loading::before {
-  content: '';
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: xmov-spin 0.9s linear infinite;
-}
-@keyframes xmov-spin {
-  to { transform: rotate(360deg); }
-}
-.xmov-idle {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 24px;
-  color: #15262a;
-  text-align: center;
-  pointer-events: none;
-}
-.xmov-idle strong { font-size: 16px; }
-.xmov-idle span { max-width: 380px; color: #5c7370; font-size: 12.5px; line-height: 1.75; }
-.xmov-canvas canvas { display: block; }
-
-/* 官方 Live2D 讲解员：Canvas 画满舞台，透明底；牌子和字幕沿用 xmov 的紧凑样式 */
+/* 官方 Live2D 讲解员：Canvas 画满舞台，透明底；牌子和字幕沿用统一的紧凑样式 */
 .live2d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .stage-card[data-dh-kind='live2d'] .stage-caption {
   left: auto;
@@ -1119,18 +946,6 @@ input, textarea, select { font-family: inherit; }
 }
 .stage-card[data-dh-kind='live2d'] .stage-badge { font-size: 11px; padding: 3px 9px; }
 .stage-card[data-dh-kind='live2d'] .stage-state { font-size: 11px; }
-
-/* 联调台：是否把凭据长期留在本机 */
-.lab-remember {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 2px;
-  font-size: 12.5px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.lab-remember input { accent-color: var(--accent); }
 
 /* ---------- 根入口选择页 ---------- */
 .entry-page {
@@ -1215,32 +1030,6 @@ input, textarea, select { font-family: inherit; }
 .entry-choice.admin .entry-choice-cta { color: var(--accent); }
 .entry-choice.admin:hover { border-color: rgba(43, 227, 245, 0.6); box-shadow: 0 18px 36px rgba(4, 30, 42, 0.24); }
 .entry-foot { margin-top: 22px; text-align: center; color: var(--muted); font-size: 12px; letter-spacing: 0.06em; }
-
-/* ---------- 管理端内的 XMOV 接入（沿用原联调台结构，换成暗色 HUD 样式） ---------- */
-.xmov-settings { display: grid; gap: 14px; }
-.xmov-settings .lab-stage { height: 490px; }
-.xmov-settings .lab-hint { color: var(--admin-muted); }
-.xmov-settings .lab-hint.ok { color: var(--admin-ok); }
-.xmov-settings .lab-field > span { color: var(--admin-muted); }
-.xmov-settings .lab-field input,
-.xmov-settings .lab-textarea {
-  border-color: var(--admin-line);
-  background: var(--panel-2);
-  color: var(--text);
-}
-.xmov-settings .lab-field input:focus,
-.xmov-settings .lab-textarea:focus { border-color: var(--accent); outline-color: rgba(43, 227, 245, 0.15); }
-.xmov-settings .lab-remember { color: var(--admin-muted); }
-.xmov-settings .lab-log { border-color: var(--admin-line); background: rgba(0, 0, 0, 0.2); }
-.xmov-settings .lab-log-row { color: var(--admin-muted); }
-.xmov-settings .lab-log-row.is-warn { color: var(--admin-gold); }
-.xmov-settings .lab-log-row.is-error { color: var(--admin-bad); }
-.xmov-settings .lab-log-time { color: #607996; }
-.xmov-settings .chip { border: 1px solid var(--admin-line); background: rgba(43, 227, 245, 0.1); color: var(--accent); }
-.xmov-settings .chip.muted { background: rgba(255, 255, 255, 0.04); color: var(--admin-muted); }
-.xmov-settings .chip.is-active { border-color: rgba(43, 227, 245, 0.55); background: rgba(43, 227, 245, 0.22); color: #fff; }
-.xmov-settings .lab-stage .chip,
-.xmov-settings .lab-stage .lab-state { border-color: var(--line); }
 
 @media (max-width: 760px) {
   .entry-choices { grid-template-columns: 1fr; }

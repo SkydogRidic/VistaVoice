@@ -57,7 +57,7 @@ export function DigitalHumanStage({
 
   useEffect(() => {
     if (!scene || !hostRef.current) return;
-    const adapter = createDigitalHuman(kind, { speed: 1, voiceProvider: scene.voice?.provider ?? null });
+    const adapter = createDigitalHuman(kind, { speed: 1 });
     adapterRef.current = adapter;
     let disposed = false;
     adapter
@@ -117,7 +117,7 @@ export function DigitalHumanStage({
 
   useEffect(() => () => adapterRef.current?.stopSpeaking(), []);
 
-  const activeKind = resolveDigitalHumanKind(kind, scene?.voice?.provider ?? null);
+  const activeKind = resolveDigitalHumanKind(kind);
   const badgeText =
     badge ?? (activeKind === 'placeholder' ? '数字人接入预留位 · placeholder' : `渲染器 · ${digitalHumanKindLabel(activeKind)}`);
 

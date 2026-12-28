@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify:avatar": "node test/avatar-lab-check.mjs && node test/avatar-fake-check.mjs"
+    "verify:avatar": "node test/live2d-smoke.mjs"
   },
   "dependencies": {
     "echarts": "^5.5.1",

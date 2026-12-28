@@ -10,17 +10,13 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
-import threading
 import time
 import uuid
-from datetime import datetime
-from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.config import get_config
 from app.db import connect, rows, session
 from app.services import asr, chat, emotion as emotion_service, ratelimit, safety
 from app.services.llm import cited_nothing, generate_answer
@@ -31,7 +27,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/public", tags=["游客端 / AI 接入"])
 
 VALID_SOURCES = {"web", "doubao", "api"}
-_CLIENT_LOG_LOCK = threading.Lock()
 
 
 class SearchIn(BaseModel):
@@ -415,46 +410,3 @@ async def transcribe_audio(file: UploadFile = File(...)):
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
-
-
-class ClientLogEntry(BaseModel):
-    level: str = Field(default="info", max_length=16)
-    message: str = Field(max_length=2000)
-    at: str | None = Field(default=None, max_length=64)
-    path: str | None = Field(default=None, max_length=300)
-
-
-class ClientLogIn(BaseModel):
-    source: str = Field(default="xmov", max_length=40)
-    entries: list[ClientLogEntry] = Field(default_factory=list, max_length=100)
-
-
-@router.post("/client-log")
-def client_log(body: ClientLogIn, request: Request):
-    """保存浏览器端 XMOV/SDK 日志，便于排查时回看（不返回给游客页面）。"""
-    if not body.entries:
-        return {"ok": True, "count": 0}
-    received_at = datetime.now().astimezone().isoformat(timespec="seconds")
-    remote = request.client.host if request.client else ""
-    records = [{
-        "received_at": received_at,
-        "source": body.source[:40],
-        "remote": remote,
-        "path": item.path,
-        "at": item.at,
-        "level": item.level[:16],
-        "message": item.message[:2000],
-    } for item in body.entries]
-    data_dir = Path(get_config().app.db_path).parent
-    log_path = data_dir / "logs" / "xmov-client.log"
-    # 多个日志批次可能并发到达；不加锁逐行写会出现两条 JSON 相互穿插。
-    with _CLIENT_LOG_LOCK:
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            if log_path.exists() and log_path.stat().st_size > 5 * 1024 * 1024:
-                log_path.replace(log_path.with_name("xmov-client.prev.log"))
-        except OSError:
-            pass
-        with log_path.open("a", encoding="utf-8") as handle:
-            handle.write("".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records))
-    return {"ok": True, "count": len(records)}

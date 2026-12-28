@@ -191,13 +191,13 @@ export function createLive2dAvatar(): DigitalHumanAdapter {
       destroyed = false;
       host = container;
       sceneContext = scene;
-      container.classList.add('live2d-host', 'xmov-host');
+      container.classList.add('live2d-host', 'dh-host');
       container.innerHTML = '';
       canvas = document.createElement('canvas');
       canvas.className = 'live2d-canvas';
       canvas.setAttribute('aria-label', `${scene.avatarName} Live2D 数字人`);
       chip = document.createElement('div');
-      chip.className = 'xmov-chip';
+      chip.className = 'dh-chip';
       setChip('Live2D 形象加载中…', 'busy');
       container.append(canvas, chip);
       const rect = container.getBoundingClientRect();
@@ -350,7 +350,7 @@ export function createLive2dAvatar(): DigitalHumanAdapter {
         audioContext = null;
       }
       if (host) {
-        host.classList.remove('live2d-host', 'xmov-host');
+        host.classList.remove('live2d-host', 'dh-host');
         host.innerHTML = '';
       }
       host = null;

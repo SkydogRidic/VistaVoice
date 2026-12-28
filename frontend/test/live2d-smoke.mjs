@@ -17,7 +17,7 @@ try {
 }
 const state = await page.evaluate(() => ({
   stageKind: document.querySelector('.stage-card')?.getAttribute('data-dh-kind'),
-  chip: document.querySelector('.xmov-chip')?.textContent,
+  chip: document.querySelector('.dh-chip')?.textContent,
   ready: document.querySelector('.live2d-canvas')?.getAttribute('data-renderer-ready'),
   error: document.querySelector('.live2d-canvas')?.getAttribute('data-renderer-error'),
   webgl: (() => { try { const c = document.createElement('canvas'); return Boolean(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })(),

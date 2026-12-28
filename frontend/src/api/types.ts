@@ -350,9 +350,6 @@ export interface VoiceInfo {
   error?: string;
   created_at?: string;
   updated_at?: string;
-  xmov_provider?: string;
-  /** 仅管理员声音库接口返回：用后台保存的火山 AppID/AccessToken 组成的 HSPro2 provider_config。 */
-  xmov_provider_config?: Record<string, string>;
   language?: string;
 }
 

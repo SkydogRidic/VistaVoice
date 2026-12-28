@@ -306,10 +306,9 @@ def voice_preview(body: VoicePreviewIn):
 
 @router.post("/voice/audio")
 def voice_audio(body: VoiceAudioIn):
-    """按当前启用形象绑定的豆包复刻音色合成音频。
+    """按当前启用形象绑定的声线合成音频（本机 F5-TTS 或豆包复刻）。
 
-    XMOV 正常路径下由 XMOV 内部 TTS 发声，不经过这里；这个接口供 2D 后备渲染器使用，
-    也可作为“把声线库接到本系统声音”的公开入口。未绑定可用声线时返回明确错误，
+    Live2D 舞台通过这个公开入口获取音频并驱动口型。未绑定可用声线时返回明确错误，
     不偷偷退回无关的浏览器声线。
     """
     with session() as conn:

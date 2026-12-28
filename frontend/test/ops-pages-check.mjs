@@ -40,7 +40,7 @@ await page.getByRole('heading', { name: /当前景区声线/ }).waitFor({ timeou
 console.log('voices:', (await page.locator('.voice-tabs [role=tab][aria-selected=true]').innerText()).trim());
 await page.screenshot({ path: `${shots}/22-admin-voices.png`, fullPage: true });
 
-// 开源 Live2D：不配置 XMOV，默认 auto 应选 Haru 接待员并完成模型加载。
+// 开源 Live2D：默认应选 Haru 接待员并完成模型加载。
 await page.evaluate(() => window.localStorage.removeItem('xj.dh.kind'));
 await page.goto(`${BASE}/visitor/welcome`, { waitUntil: 'networkidle' });
 await page.goto(`${BASE}/visitor/chat`, { waitUntil: 'networkidle' });

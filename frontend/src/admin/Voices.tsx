@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminApi, publicApi } from '../api/endpoints';
 import type { AvatarInfo, AreaPublic, VoiceInfo, VoiceProviderStatus } from '../api/types';
 import { ErrorState, Loading } from '../components/States';
@@ -9,6 +9,7 @@ import { formatDate } from '../lib/format';
 const SAMPLE_TEXT = '你好，我是景区 AI 导游小娟。今天想先了解哪一处景点？';
 type VoiceTab = 'local' | 'doubao';
 type DoubaoWay = 'import' | 'train';
+type DoubaoBilling = 'prepaid' | 'postpaid';
 
 function statusLabel(status: string): string {
   if (status === 'ready') return '可用';
@@ -43,10 +44,14 @@ export function Voices() {
   const [trainForm, setTrainForm] = useState({
     name: '', speaker_slot: '', reference_text: '', authorized: false,
   });
+  const [trainBilling, setTrainBilling] = useState<DoubaoBilling>('postpaid');
   const [sample, setSample] = useState<File | null>(null);
   const [formBusy, setFormBusy] = useState<'import' | 'train' | 'local' | null>(null);
   const [localForm, setLocalForm] = useState({ name: '', reference_text: '', authorized: false });
   const [localSample, setLocalSample] = useState<File | null>(null);
+  const [localTranscribing, setLocalTranscribing] = useState(false);
+  const [localTranscribeError, setLocalTranscribeError] = useState('');
+  const localTranscribeSeq = useRef(0);
 
   const provider: VoiceProviderStatus | null = voices.data?.provider ?? null;
   const localTts = voices.data?.local ?? null;
@@ -162,17 +167,22 @@ export function Voices() {
       toast('请先勾选“已取得该声音的授权”', 'error');
       return;
     }
+    if (trainBilling === 'prepaid' && !trainForm.speaker_slot.trim()) {
+      toast('预付费音色必须填写音色槽位 ID（通常以 S_ 开头）', 'error');
+      return;
+    }
     const form = new FormData();
     form.append('name', trainForm.name.trim());
     form.append('authorized', String(trainForm.authorized));
     form.append('sample', sample);
-    if (trainForm.speaker_slot.trim()) form.append('speaker_slot', trainForm.speaker_slot.trim());
+    if (trainBilling === 'prepaid') form.append('speaker_slot', trainForm.speaker_slot.trim());
     if (trainForm.reference_text.trim()) form.append('reference_text', trainForm.reference_text.trim());
     setFormBusy('train');
     try {
       const item = await adminApi.trainVoice(form);
       toast(`已创建独立音色「${item.name}」，正在训练`);
       setTrainForm({ name: '', speaker_slot: '', reference_text: '', authorized: false });
+      setTrainBilling('postpaid');
       setSample(null);
       voices.reload();
     } catch (err) {
@@ -185,10 +195,6 @@ export function Voices() {
   const doLocal = async () => {
     if (!localSample) {
       toast('请先选择一个 WAV 参考音频', 'error');
-      return;
-    }
-    if (!localForm.reference_text.trim()) {
-      toast('请填写参考音频里逐字说的话；F5-TTS 需要音频和文字对应', 'error');
       return;
     }
     if (!localForm.authorized) {
@@ -204,6 +210,9 @@ export function Voices() {
     try {
       const item = await adminApi.createLocalVoice(form);
       toast(`已添加 F5-TTS 声线「${item.name}」`);
+      localTranscribeSeq.current += 1;
+      setLocalTranscribing(false);
+      setLocalTranscribeError('');
       setLocalForm({ name: '', reference_text: '', authorized: false });
       setLocalSample(null);
       voices.reload();
@@ -211,6 +220,37 @@ export function Voices() {
       toast(err instanceof Error ? err.message : '添加本机声线失败', 'error');
     } finally {
       setFormBusy(null);
+    }
+  };
+
+  const transcribeLocalSample = async (file: File, announce = false) => {
+    const token = ++localTranscribeSeq.current;
+    setLocalTranscribing(true);
+    setLocalTranscribeError('');
+    try {
+      const result = await publicApi.transcribe(file, file.name);
+      if (token !== localTranscribeSeq.current) return;
+      setLocalForm((prev) => ({ ...prev, reference_text: result.text || '' }));
+      if (announce) toast(result.text ? '已重新识别参考文字，请核对' : '没有识别到文字，可手动填写');
+    } catch (err) {
+      if (token !== localTranscribeSeq.current) return;
+      const message = err instanceof Error ? err.message : '本机语音识别失败';
+      setLocalTranscribeError(message);
+      toast(`自动识别失败：${message}；可手动填写参考文字`, 'error');
+    } finally {
+      if (token === localTranscribeSeq.current) setLocalTranscribing(false);
+    }
+  };
+
+  const chooseLocalSample = (file: File | null) => {
+    setLocalSample(file);
+    setLocalTranscribeError('');
+    setLocalForm((prev) => ({ ...prev, reference_text: '' }));
+    if (file) {
+      void transcribeLocalSample(file);
+    } else {
+      localTranscribeSeq.current += 1;
+      setLocalTranscribing(false);
     }
   };
 
@@ -410,7 +450,7 @@ export function Voices() {
               <button type="button" className="admin-btn admin-btn-sm" onClick={() => voices.reload()}>刷新状态</button>
             </div>
             <p style={{ margin: 0, color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
-              流程：上传 3–15 秒单人 WAV → 填写这段音频里逐字说的话 → 保存。F5-TTS 会用音频和文字一起提取声线，不上传云端、不训练新权重。
+              流程：上传 3–15 秒单人 WAV → 本机 faster-whisper 自动识别文字 → 核对/修改 → 保存。F5-TTS 会用音频和文字一起提取声线，不上传云端、不训练新权重。
               {!localTts?.available ? <> 用 <code>start-demo.ps1</code> 启动会自动拉起引擎。</> : null}
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 1fr) minmax(240px, 1.4fr)', gap: 10 }}>
@@ -420,24 +460,47 @@ export function Voices() {
               </div>
               <div>
                 <label className="admin-label">WAV 参考音频（3–15 秒）</label>
-                <input className="admin-input" type="file" accept=".wav,audio/wav" onChange={(event) => setLocalSample(event.target.files?.[0] ?? null)} />
+                <input className="admin-input" type="file" accept=".wav,audio/wav" onChange={(event) => chooseLocalSample(event.target.files?.[0] ?? null)} />
               </div>
             </div>
             <div>
-              <label className="admin-label">参考录音文字（必填，必须和音频逐字一致）</label>
-              <textarea className="admin-input" rows={3} value={localForm.reference_text}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <label className="admin-label" style={{ marginBottom: 0 }}>参考录音文字（自动识别，可修改）</label>
+                {localSample ? (
+                  <button type="button" className="admin-btn admin-btn-sm" disabled={localTranscribing || formBusy !== null}
+                    onClick={() => void transcribeLocalSample(localSample, true)}>
+                    {localTranscribing ? '识别中…' : '重新识别'}
+                  </button>
+                ) : null}
+              </div>
+              <textarea className="admin-input" style={{ marginTop: 6 }} rows={3} value={localForm.reference_text}
+                disabled={localTranscribing}
                 onChange={(event) => setLocalForm((prev) => ({ ...prev, reference_text: event.target.value }))}
-                placeholder="例：我会看你的问题的难度、深度、广度……（把上传的这段音频里说的话完整写在这里）" />
-              <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, lineHeight: 1.6 }}>
-                文字不对应会让声音明显变味。请先裁掉长静音、背景音乐和多人声音。
-              </p>
+                placeholder="上传 WAV 后会自动识别；识别不准可直接在这里修改。" />
+              {localTranscribing ? (
+                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12 }}>
+                  正在用本机 faster-whisper 识别音频文字…
+                </p>
+              ) : localTranscribeError ? (
+                <p style={{ margin: '4px 0 0', color: '#f87171', fontSize: 12, lineHeight: 1.6 }}>
+                  自动识别失败：{localTranscribeError}。可以手动填写参考录音文字后再保存。
+                </p>
+              ) : localForm.reference_text ? (
+                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, lineHeight: 1.6 }}>
+                  已自动识别参考文字，请核对是否与音频逐字一致。文字不准确会让声音变味。
+                </p>
+              ) : (
+                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, lineHeight: 1.6 }}>
+                  不需要手写文字稿：选好 WAV 后会自动识别。请先裁掉长静音、背景音乐和多人声音。
+                </p>
+              )}
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
                 <input type="checkbox" checked={localForm.authorized} onChange={(event) => setLocalForm((prev) => ({ ...prev, authorized: event.target.checked }))} />
                 我已取得该声音的授权
               </label>
-              <button type="button" className="admin-btn primary" disabled={formBusy !== null || !localForm.authorized} onClick={() => void doLocal()}>
+              <button type="button" className="admin-btn primary" disabled={formBusy !== null || !localForm.authorized || localTranscribing} onClick={() => void doLocal()}>
                 {formBusy === 'local' ? '保存中…' : '保存为 F5-TTS 声线'}
               </button>
             </div>
@@ -530,13 +593,18 @@ export function Voices() {
                       <input className="admin-input" value={importForm.speaker_id} onChange={(event) => setImportForm((prev) => ({ ...prev, speaker_id: event.target.value }))} placeholder="S_xxx 或 custom_xxx" />
                     </div>
                     <div>
-                      <label className="admin-label">ID 类型</label>
+                      <label className="admin-label">这是哪种音色 ID？</label>
                       <select className="admin-select" value={importForm.speaker_kind} onChange={(event) => setImportForm((prev) => ({ ...prev, speaker_kind: event.target.value }))}>
-                        <option value="slot">付费槽位</option>
-                        <option value="custom">后付费自定义</option>
+                        <option value="slot">预付费音色槽位（S_...）</option>
+                        <option value="custom">后付费自定义音色（custom ID）</option>
                       </select>
                     </div>
                   </div>
+                  <p style={{ margin: 0, color: 'var(--muted)', fontSize: 12, lineHeight: 1.7 }}>
+                    <b>预付费</b>：填「音色槽位」里购买的 <code>S_xxx</code> 槽位 ID。
+                    <b>后付费</b>：填训练时使用的自定义音色 ID（例如 <code>xjvoice_...</code>）。
+                    选错类型会导致检查或播报失败。
+                  </p>
                   <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
                     <input type="checkbox" checked={importForm.authorized} onChange={(event) => setImportForm((prev) => ({ ...prev, authorized: event.target.checked }))} />
                     我已取得该声音的授权，并确认该音色是我账号下训练成功的
@@ -552,8 +620,30 @@ export function Voices() {
               <div role="tabpanel">
                 <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
                   走豆包声音复刻 V3。样本 ≤10MB，建议 10–30 秒、单人、清晰、无背景音乐；成功会新增一条，不会覆盖已有声线。
+                  开始前请先在火山引擎豆包语音控制台的「开通管理」中确认已开通「声音复刻 2.0」；后付费还要开通「后付费音色服务」。
                 </p>
                 <div style={{ display: 'grid', gap: 10 }}>
+                  <div>
+                    <label className="admin-label">计费方式（决定训练时要填什么）</label>
+                    <div className="voice-billing-grid">
+                      <button type="button" className="voice-billing-option" aria-pressed={trainBilling === 'prepaid'}
+                        onClick={() => setTrainBilling('prepaid')}>
+                        <b>预付费 · 音色槽位</b>
+                        <span>
+                          <strong>要填：</strong>已购买的音色槽位 ID（<code>S_...</code>，必填）。<br />
+                          <strong>在哪买：</strong>控制台「开通管理 → 快速购买 → 音色槽位」。一个槽位可训练 15 次。
+                        </span>
+                      </button>
+                      <button type="button" className="voice-billing-option" aria-pressed={trainBilling === 'postpaid'}
+                        onClick={() => { setTrainBilling('postpaid'); setTrainForm((prev) => ({ ...prev, speaker_slot: '' })); }}>
+                        <b>后付费 · 新音色</b>
+                        <span>
+                          <strong>要填：</strong>什么都不用填，系统自动生成 <code>xjvoice_...</code> 音色 ID。<br />
+                          <strong>前提：</strong>已开通「声音复刻 2.0」+「后付费音色服务」。首次正式合成时按音色收槽位费（当前控制台显示 138 元/音色，以控制台为准）；7 天未正式调用会被删除。
+                        </span>
+                      </button>
+                    </div>
+                  </div>
                   <div>
                     <label className="admin-label">声线名称</label>
                     <input className="admin-input" value={trainForm.name} onChange={(event) => setTrainForm((prev) => ({ ...prev, name: event.target.value }))} placeholder="如：讲解员声线 02" />
@@ -562,11 +652,24 @@ export function Voices() {
                     <label className="admin-label">声音样本文件</label>
                     <input className="admin-input" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.aac,.pcm" onChange={(event) => setSample(event.target.files?.[0] ?? null)} />
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <div>
-                      <label className="admin-label">付费槽位 ID（可选）</label>
-                      <input className="admin-input" value={trainForm.speaker_slot} onChange={(event) => setTrainForm((prev) => ({ ...prev, speaker_slot: event.target.value }))} placeholder="S_xxx；留空=后付费新 ID" />
-                    </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'start' }}>
+                    {trainBilling === 'prepaid' ? (
+                      <div>
+                        <label className="admin-label">音色槽位 ID（预付费必填）</label>
+                        <input className="admin-input" value={trainForm.speaker_slot}
+                          onChange={(event) => setTrainForm((prev) => ({ ...prev, speaker_slot: event.target.value }))}
+                          placeholder="S_xxxxxxxx" />
+                        <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, lineHeight: 1.6 }}>
+                          在控制台「开通管理 → 快速购买 → 音色槽位」购买后，把对应的槽位 ID 填在这里。
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="voice-billing-help">
+                        <strong>后付费不用填槽位 ID</strong>
+                        <br />
+                        系统会自动生成 <code>xjvoice_...</code> 作为音色 ID。请确保当前项目已开通「声音复刻 2.0」和「后付费音色服务」。
+                      </div>
+                    )}
                     <div>
                       <label className="admin-label">样本朗读文字（可选）</label>
                       <input className="admin-input" value={trainForm.reference_text} onChange={(event) => setTrainForm((prev) => ({ ...prev, reference_text: event.target.value }))} placeholder="用于 WER 校验，可留空" />
@@ -581,6 +684,9 @@ export function Voices() {
                       {formBusy === 'train' ? '上传中…' : '方式 B：上传样本并训练'}
                     </button>
                     {!provider?.configured ? <span style={{ marginLeft: 10, fontSize: 12, color: 'var(--muted)' }}>先填写上面的豆包凭据</span> : null}
+                    {trainBilling === 'prepaid' && !trainForm.speaker_slot.trim() ? (
+                      <span style={{ marginLeft: 10, fontSize: 12, color: '#f0b86e' }}>预付费需要填写音色槽位 ID</span>
+                    ) : null}
                   </div>
                 </div>
               </div>

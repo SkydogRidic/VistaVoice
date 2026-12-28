@@ -37,7 +37,7 @@ export function AvatarConfig() {
   const voices = useApi(() => adminApi.voices(), []);
   const readyVoices = (voices.data?.items ?? []).filter((item) => item.status === 'ready');
   const voiceName = (voiceId: string) => {
-    if (!voiceId) return '未绑定（使用 XMOV 默认音色）';
+    if (!voiceId) return '未绑定（无声）';
     return (voices.data?.items ?? []).find((item) => item.id === voiceId)?.name ?? voiceId;
   };
   const [editing, setEditing] = useState<AvatarInfo | null>(null);
@@ -176,8 +176,8 @@ export function AvatarConfig() {
             切换只改当前绑定，旧声线仍保留在库中。
           </p>
           <p style={{ fontSize: 12, color: '#7e93ae', marginTop: 8, lineHeight: 1.8 }}>
-            第一版固定使用一个女性 XMOV 3D 形象，不在本页做多形象选择。
-            XMOV 3D 的连接凭据、试播与渲染器切换就在下方的「XMOV 3D 接入」里，不再另开游客端联调页。
+            数字人舞台使用 Live2D 官方 Haru 形象，口型由当前绑定的声线音频驱动。
+            形象的名称、欢迎语和声线绑定在本页配置。
           </p>
         </div>
       </div>
@@ -229,7 +229,7 @@ export function AvatarConfig() {
             <div style={{ flex: 1 }}>
               <label className="admin-label">当前声线（来自声音库）</label>
               <select className="admin-select" value={form.voice_id} onChange={(event) => setForm((prev) => ({ ...prev, voice_id: event.target.value }))}>
-                <option value="">未绑定（使用 XMOV 默认音色）</option>
+                <option value="">未绑定（无声）</option>
                 {readyVoices.map((voice) => (
                   <option key={voice.id} value={voice.id}>
                     {voice.name} · {voice.speaker_id}

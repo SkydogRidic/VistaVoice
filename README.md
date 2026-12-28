@@ -11,8 +11,8 @@ X-Juan is a locally runnable reference project for a scenic-area knowledge-base 
 - **Multi-area RAG** — independent knowledge bases per scenic area, document upload, chunking, review, versioning, search and source citations. The demo includes 灵山胜境 and 拈花湾禅意小镇.
 - **Streaming AI guide** — `POST /api/public/ask/stream` (SSE) with conversation history and model-directed knowledge-base search via a tool call.
 - **Single-turn Q&A API** — `POST /api/public/ask` for simple integrations and evaluation.
-- **Digital human** — Live2D official Haru receptionist model with automatic blinking, breathing, physics, motions and audio-driven lip sync. An optional XMOV 3D adapter is included for users who bring their own credentials.
-- **Voice** — a local F5-TTS v1 Base worker in WSL for zero-shot voice cloning, plus an optional Doubao voice-cloning provider. Voice profiles are stored independently and bound to a scenic area.
+- **Digital human** — Live2D official Haru receptionist model with automatic blinking, breathing, physics, motions and audio-driven lip sync.
+- **Voice** — a local F5-TTS v1 Base worker in WSL for zero-shot voice cloning, plus an optional Doubao voice-cloning provider. Uploading a WAV automatically produces the reference transcript with local faster-whisper (editable before saving), so no handwritten transcript is required. Voice profiles are stored independently and bound to a scenic area.
 - **Speech input** — browser recording → local faster-whisper large-v3 transcription → editable text → send.
 - **Visitor experience** — welcome page, chat, route recommendations with guided playback, point-of-interest pages and location helpers.
 - **Admin console** — model settings, voice library, skills/persona settings, knowledge management, reports, dashboard and audit views.
@@ -31,7 +31,7 @@ FastAPI backend (backend/app/) ───── SQLite (backend/data/xiaojuan.db)
   ├─ LLM provider (any OpenAI-compatible API; DeepSeek by default)
   ├─ F5-TTS worker (WSL2 CUDA, http://127.0.0.1:8770)
   ├─ faster-whisper ASR (CPU)
-  └─ optional Doubao TTS / XMOV 3D integrations
+└─ optional Doubao TTS integration
 ```
 
 | Part | Location |
@@ -79,7 +79,7 @@ npm ci
 cd ..
 ```
 
-Copy `frontend/.env.example` to `frontend/.env.local` only if you need to override defaults, such as a different backend URL or optional XMOV credentials.
+Copy `frontend/.env.example` to `frontend/.env.local` only if you need to override defaults, such as the backend URL or the renderer.
 
 ### 3. Models
 
@@ -160,8 +160,7 @@ The main configuration is `backend/config.yaml`. The checked-in file contains pl
 
 - **LLM**: set `llm.api_base` and `llm.model`, then provide the key through the admin page `/admin/models` or the environment variable `XJ_LLM_API_KEY`. Saving through the admin page writes `backend/data/runtime_settings.json`, which is gitignored and overlays `config.yaml`.
 - **Default admin account**: `admin / admin` (created on first database initialisation). Change `app.admin_user`, `app.admin_password` and `app.secret` in `config.yaml` before using it beyond a local demo.
-- **Optional Doubao voice**: configure it in `/admin/voices`, or use `DOUBAO_TTS_API_KEY` / `DOUBAO_TTS_APP_ID` / `DOUBAO_TTS_ACCESS_TOKEN`. The local F5 route does not require Doubao.
-- **Optional XMOV 3D**: set `VITE_XMOV_APP_ID` and `VITE_XMOV_APP_SECRET` in `frontend/.env.local` (see `frontend/.env.example`). This route is optional and has not been verified end-to-end in this repository.
+- **Optional Doubao voice**: configure it in `/admin/voices`, or use `DOUBAO_TTS_API_KEY` / `DOUBAO_TTS_APP_ID` / `DOUBAO_TTS_ACCESS_TOKEN`. The local F5 route does not require Doubao. When training a new Doubao voice, the admin UI separates the two billing modes: **prepaid** requires a voice-slot ID (`S_...`) purchased from Volcengine; **postpaid** leaves the slot field empty and the backend generates an `xjvoice_...` custom speaker ID. The postpaid route requires the voice-clone 2.0 and postpaid-voice-service entitlements in the Volcengine console.
 - **Custom config path**: set `XJ_CONFIG` to point at another YAML file.
 - **Voice/ASR paths**: `asr.model_path` or `XJ_ASR_MODEL_PATH` for the whisper model; `voice.local_url` or `XJ_LOCAL_TTS_URL` for the worker.
 

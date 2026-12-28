@@ -38,7 +38,6 @@ export interface VoiceRuntimeConfig {
   model: string;
   speaker_id: string;
   status: string;
-  xmov_provider?: string;
   language?: string;
 }
 

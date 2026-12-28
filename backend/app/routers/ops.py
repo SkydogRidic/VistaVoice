@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from app.config import save_runtime_settings
 from app.db import session
 from app.security import require_role
-from app.services import llm, skills, voice
+from app.services import asr, llm, skills, voice
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["管理端 · 运行设置"])
@@ -149,8 +149,26 @@ async def create_local_voice(
     reference_text: str = Form(""),
     identity: dict = Depends(require_role("admin")),
 ):
-    """开源 F5-TTS v1 Base 零样本克隆声线：参考音频/文字保存在本机，不改模型权重。"""
+    """开源 F5-TTS v1 Base 零样本克隆声线：参考音频/文字保存在本机，不改模型权重。
+
+    没有传 reference_text 时，先用本机 faster-whisper 识别这段音频，再把识别结果
+    作为参考文字传给 F5-TTS。识别文字在保存前可以人工修改。
+    """
     data = await sample.read(50 * 1024 * 1024 + 1)
+    if not reference_text.strip():
+        try:
+            transcript = asr.transcribe(data, sample.filename or "sample.wav")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except RuntimeError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"{exc}；你也可以手动填写参考录音文字后再保存") from None
+        reference_text = str(transcript.get("text") or "").strip()
+        if not reference_text:
+            raise HTTPException(
+                status_code=422,
+                detail="本机语音识别没有识别出文字，请换一段清晰的音频，或手动填写参考录音文字")
     with session() as conn:
         try:
             item = voice.create_local_voice(

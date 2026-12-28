@@ -144,7 +144,6 @@ def test_voice_import_is_immutable_and_can_switch_active_without_deleting_old():
         public = client.get(f"/api/public/areas/{area_id}/avatar").json()
         assert public["voice_id"] == second["id"]
         assert public["voice"]["speaker_id"] == second["speaker_id"]
-        assert public["voice"]["xmov_provider"] == "HSPro2"
         # 第一条没有被覆盖，也没有从库里消失
         still = next(item for item in listing["items"] if item["id"] == first["id"])
         assert still["speaker_id"] == first["speaker_id"] and still["name"] == "第一条音色"
@@ -329,6 +328,9 @@ def test_asr_endpoint_returns_local_transcript_without_network(monkeypatch):
 def test_local_open_source_voice_can_be_created_switched_and_used(monkeypatch):
     area_id = _area()
     monkeypatch.setattr(voice, "_synthesize_local", lambda text, item, speed=1.0: (b"RIFFfake", "audio/wav"))
+    monkeypatch.setattr(asr, "transcribe", lambda data, filename="": {
+        "text": "自动识别出来的参考文字", "language": "zh", "duration_sec": 3.0, "took_ms": 10,
+    })
     with TestClient(app) as client:
         headers = _login(client)
         created = client.post("/api/admin/voices/local", headers=headers,
@@ -344,17 +346,18 @@ def test_local_open_source_voice_can_be_created_switched_and_used(monkeypatch):
                           data={"name": "坏样本", "authorized": "true", "reference_text": "你好。"},
                           files={"sample": ("sample.wav", b"not a wave", "audio/wav")})
         assert bad.status_code == 400
-        missing_text = client.post("/api/admin/voices/local", headers=headers,
-                                   data={"name": "没有文字稿", "authorized": "true"},
-                                   files={"sample": ("sample.wav", _wav_bytes(), "audio/wav")})
-        assert missing_text.status_code == 400
+        # 不传文字稿时，先用本机 faster-whisper 识别，再把识别文本作为参考文字保存。
+        auto_text = client.post("/api/admin/voices/local", headers=headers,
+                                data={"name": "自动文字稿", "authorized": "true"},
+                                files={"sample": ("sample.wav", _wav_bytes(), "audio/wav")})
+        assert auto_text.status_code == 201, auto_text.text
+        assert auto_text.json()["reference_text"] == "自动识别出来的参考文字"
         activated = client.post(f"/api/admin/voices/{local['id']}/activate",
                                 headers=headers, json={"area_id": area_id})
         assert activated.status_code == 200, activated.text
         public = client.get(f"/api/public/areas/{area_id}/avatar").json()
         assert public["voice_id"] == local["id"]
         assert public["voice"]["provider"] == "local_f5"
-        assert public["voice"]["xmov_provider"] == ""
         # 本地声线走轻量 TTS worker，不调用豆包 HTTP
         audio = client.post("/api/public/voice/audio", json={
             "area_id": area_id, "text": "你好，我是小娟。"})

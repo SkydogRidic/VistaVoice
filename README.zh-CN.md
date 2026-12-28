@@ -11,8 +11,8 @@ X-Juan 是一个可本机运行的参考项目：把景区知识库问答、RAG�
 - **多景区 RAG**：每个景区有独立知识库，支持文档上传、切块、审核、版本、检索和引用来源。演示数据包括灵山胜境和拈花湾禅意小镇。
 - **流式 AI 对话**：`POST /api/public/ask/stream`（SSE），带会话历史；模型自己决定这一轮要不要查知识库、查什么，再据此作答。
 - **单轮问答接口**：`POST /api/public/ask`，用于简单接入和评测。
-- **数字人**：Live2D 官方 Haru 接待员模型，带自动眨眼、呼吸、物理、官方动作和由音频驱动的口型。另保留可选的 XMOV 3D 适配器，需要自备凭据。
-- **语音输出**：WSL 里的本机 F5-TTS v1 Base worker，支持零样本声音克隆；另可选豆包声音复刻。每条声线独立保存并绑定到景区。
+- **数字人**：Live2D 官方 Haru 接待员模型，带自动眨眼、呼吸、物理、官方动作和由音频驱动的口型。
+- **语音输出**：WSL 里的本机 F5-TTS v1 Base worker，支持零样本声音克隆；另可选豆包声音复刻。上传 WAV 后会用本机 faster-whisper 自动识别参考文字（保存前可修改），不需要手写文字稿。每条声线独立保存并绑定到景区。
 - **语音输入**：浏览器录音 → 本机 faster-whisper large-v3 转写 → 可编辑文本 → 发送。
 - **游客端体验**：欢迎页、对话、路线推荐与讲解播放、景点详情和定位助手。
 - **管理后台**：模型设置、声音库、技能/人设、知识库、报告、数据大屏和审计等。
@@ -31,7 +31,7 @@ FastAPI 后端（backend/app/） ───── SQLite（backend/data/xiaojuan.
   ├─ 大模型：任意 OpenAI 兼容接口（默认 DeepSeek）
   ├─ F5-TTS worker（WSL2 CUDA，http://127.0.0.1:8770）
   ├─ faster-whisper 语音识别（CPU）
-  └─ 可选豆包 TTS / XMOV 3D
+└─ 可选豆包 TTS
 ```
 
 | 部分 | 位置 |
@@ -79,7 +79,7 @@ npm ci
 cd ..
 ```
 
-只有需要覆盖后端地址或填写可选 XMOV 凭据时，才把 `frontend/.env.example` 复制为 `frontend/.env.local`。
+只有需要覆盖后端地址或渲染器设置时，才把 `frontend/.env.example` 复制为 `frontend/.env.local`。
 
 ### 3. 模型
 
@@ -160,8 +160,7 @@ python3.13 -m venv --system-site-packages /root/f5-venv
 
 - **大模型**：设置 `llm.api_base`、`llm.model`；密钥在后台 `/admin/models` 填写，或通过环境变量 `XJ_LLM_API_KEY` 提供。后台保存会写入 `backend/data/runtime_settings.json`，该文件被 `.gitignore` 忽略，并覆盖 `config.yaml` 中对应项。
 - **默认管理员**：`admin / admin`（首次初始化数据库时创建）。正式使用前请修改 `config.yaml` 的 `app.admin_user`、`app.admin_password` 和 `app.secret`。
-- **可选豆包声音**：在 `/admin/voices` 配置，或设置 `DOUBAO_TTS_API_KEY` / `DOUBAO_TTS_APP_ID` / `DOUBAO_TTS_ACCESS_TOKEN`。本机 F5 路线不需要豆包。
-- **可选 XMOV 3D**：在 `frontend/.env.local` 设置 `VITE_XMOV_APP_ID` 和 `VITE_XMOV_APP_SECRET`（见 `frontend/.env.example`）。该路线是可选功能，本仓库没有做端到端验证。
+- **可选豆包声音**：在 `/admin/voices` 配置，或设置 `DOUBAO_TTS_API_KEY` / `DOUBAO_TTS_APP_ID` / `DOUBAO_TTS_ACCESS_TOKEN`。本机 F5 路线不需要豆包。训练新音色时，后台界面把两种计费方式分开显示：**预付费**必须填写在火山引擎购买的音色槽位 ID（`S_...`）；**后付费**留空槽位 ID，后端会自动生成 `xjvoice_...` 自定义 speaker ID。后付费需要先在火山引擎控制台开通声音复刻 2.0 和后付费音色服务。
 - **自定义配置路径**：设置 `XJ_CONFIG` 指向另一份 YAML。
 - **语音 / ASR 路径**：`asr.model_path` 或 `XJ_ASR_MODEL_PATH` 指定 whisper 模型；`voice.local_url` 或 `XJ_LOCAL_TTS_URL` 指定 worker 地址。
 

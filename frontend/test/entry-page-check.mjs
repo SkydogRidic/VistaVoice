@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core';
 
-/** 根入口、管理员登录、数字人页内 XMOV 面板、旧 /visitor/avatar-lab 重定向。 */
+/** 根入口、管理员登录、数字人页无 XMOV 入口、旧 /visitor/avatar-lab 重定向。 */
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5174';
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 980 } });
@@ -29,24 +29,21 @@ await page.getByRole('button', { name: /进入后台/ }).click();
 await page.waitForURL('**/admin/dashboard', { timeout: 15000 });
 await page.locator('.admin-nav a', { hasText: '数字人' }).click();
 await page.waitForURL('**/admin/avatar', { timeout: 15000 });
-await page.getByRole('heading', { name: 'XMOV 3D 接入（可选）' }).waitFor({ timeout: 15000 });
-await page.getByRole('button', { name: '保存并连接' }).waitFor();
-await page.locator('.xmov-idle').waitFor({ timeout: 15000 });
-await page.getByRole('link', { name: '去对话页' }).waitFor();
-const providerConfigText = await page.locator('.xmov-settings textarea[placeholder*="app_id"]').inputValue();
-const providerConfigAutoFilled = providerConfigText.includes('"app_id"') && providerConfigText.includes('"access_token"');
-await page.screenshot({ path: 'test-output/36-admin-avatar-xmov.png', fullPage: true });
+await page.getByRole('heading', { name: '数字人形象' }).waitFor({ timeout: 15000 });
+const pageText = await page.locator('body').innerText();
+if (/XMOV|魔珐|3D 接入/i.test(pageText)) throw new Error('数字人页仍然出现 XMOV 入口');
+await page.screenshot({ path: 'test-output/36-admin-avatar.png', fullPage: true });
 
 await page.goto(`${BASE}/visitor/avatar-lab`, { waitUntil: 'networkidle' });
 if (new URL(page.url()).pathname !== '/admin/avatar') throw new Error(`旧入口未重定向：${page.url()}`);
-await page.getByRole('heading', { name: 'XMOV 3D 接入（可选）' }).waitFor();
+await page.getByRole('heading', { name: '数字人形象' }).waitFor();
 
 console.log(JSON.stringify({
   entryChoices: choices.map((text) => text.replace(/\s+/g, ' ').slice(0, 80)),
-  adminXmovPanel: true,
-  providerConfigAutoFilled,
+  adminAvatarPage: true,
+  xmovRemoved: true,
   oldLabRedirect: '/admin/avatar',
   errors,
 }));
 await browser.close();
-process.exit(errors.length || !providerConfigAutoFilled ? 1 : 0);
+process.exit(errors.length ? 1 : 0);

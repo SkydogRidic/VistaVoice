@@ -1,10 +1,6 @@
-import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { canAccess, ROLE_LABELS, useAuth, type Section } from '../auth/AuthContext';
-import { adminApi } from '../api/endpoints';
-import { useApi } from '../lib/hooks';
 import { useTheme } from '../lib/theme';
-import { XmovSettings } from './XmovSettings';
 
 const NAV: { section: Section; path: string; label: string; icon: string }[] = [
   { section: 'dashboard', path: '/admin/dashboard', label: '运营总览', icon: '◈' },
@@ -39,23 +35,6 @@ export function AdminLayout() {
   const section = (NAV.find((item) => location.pathname.startsWith(item.path))?.section ?? 'dashboard') as Section;
   const allowed = canAccess(role, section);
   const allowedNav = NAV.filter((item) => canAccess(role, item.section));
-  const isAvatarPage = location.pathname.startsWith('/admin/avatar');
-  const [visitedAvatar, setVisitedAvatar] = useState(isAvatarPage);
-  // 首次进入数字人页才挂载；离开后保留挂载并隐藏，XMOV 会话/模型不会因去声音库而重建。
-  useEffect(() => {
-    if (isAvatarPage) setVisitedAvatar(true);
-  }, [isAvatarPage]);
-  const xmovAreas = useApi(() => adminApi.areas(), []);
-  const xmovAvatars = useApi(() => adminApi.avatars(), []);
-  const xmovVoices = useApi(() => adminApi.voices(), []);
-  // 从声音库改了绑定回来时刷新数据；值没变时 XmovSettings 的依赖不变，不会重连。
-  useEffect(() => {
-    if (!isAvatarPage || !visitedAvatar) return;
-    xmovAreas.reload();
-    xmovAvatars.reload();
-    xmovVoices.reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAvatarPage]);
 
   const signOut = () => {
     logout();
@@ -79,7 +58,6 @@ export function AdminLayout() {
               {item.label}
             </NavLink>
           ))}
-          {/* 同标签页预览：先卸载管理员页，释放 XMOV 驱动会话，避免账号并发占满。 */}
           <a href="/visitor/welcome">
             <span className="ic">↗</span> 游客端预览
           </a>
@@ -115,11 +93,6 @@ export function AdminLayout() {
               <p className="sub">当前角色（{role ? ROLE_LABELS[role] ?? role : '未知'}）无法访问该模块，请使用其他账号或联系超级管理员。</p>
             </div>
           )}
-          {allowed && visitedAvatar ? (
-            <div style={{ display: isAvatarPage ? 'block' : 'none' }}>
-              <XmovSettings areas={xmovAreas.data ?? []} avatars={xmovAvatars.data ?? []} voices={xmovVoices.data?.items ?? []} />
-            </div>
-          ) : null}
         </div>
       </div>
     </div>
