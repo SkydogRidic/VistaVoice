@@ -64,6 +64,7 @@ export interface DigitalHumanAdapter {
   /** 播报一句话；resolve 表示播报结束（含音频/口型动画）。可被 stopSpeaking 打断。 */
   speak(payload: SpeakPayload): Promise<void>;
   stopSpeaking(): void;
+  setVolume?(volume: number): void;
   destroy(): void;
 }
 

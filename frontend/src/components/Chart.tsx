@@ -26,7 +26,10 @@ export function Chart({ option, height = 260, className }: ChartProps) {
   }, []);
 
   useEffect(() => {
-    chartRef.current?.setOption(option, true);
+    chartRef.current?.setOption({
+      color: ['#91d6b4', '#dfbc81', '#83bcd2', '#cf9486', '#b4b5e2', '#a8c376'],
+      ...option,
+    }, true);
   }, [option]);
 
   return <div ref={hostRef} className={`chart ${className ?? ''}`} style={{ height }} />;

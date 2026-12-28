@@ -53,7 +53,7 @@ export function Reports() {
         <div className="toolbar">
           <h2>生成报告</h2>
           <span className="grow" />
-          <span style={{ fontSize: 12, color: '#7e93ae' }}>区间最长 92 天；已保存的报告会在下方列表出现。</span>
+          <span style={{ fontSize: 12, color: '#a2b8af' }}>区间最长 92 天；已保存的报告会在下方列表出现。</span>
         </div>
         <div className="toolbar" style={{ marginTop: 12 }}>
           <select className="admin-select" style={{ width: 190 }} value={areaId} onChange={(event) => setAreaId(event.target.value)}>
@@ -65,7 +65,7 @@ export function Reports() {
             ))}
           </select>
           <input className="admin-input" style={{ width: 160 }} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          <span style={{ color: '#7e93ae' }}>至</span>
+          <span style={{ color: '#a2b8af' }}>至</span>
           <input className="admin-input" style={{ width: 160 }} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#9fb2c9' }}>
             <input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} />
@@ -141,20 +141,20 @@ function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => 
   const trendOption = useMemo<EChartsOption>(() => ({
       grid: { left: 40, right: 48, top: 30, bottom: 28 },
       tooltip: { trigger: 'axis' },
-      xAxis: { type: 'category', data: (payload.trend ?? []).map((item) => item.date.slice(5)), axisLabel: { color: '#7e93ae' } },
+      xAxis: { type: 'category', data: (payload.trend ?? []).map((item) => item.date.slice(5)), axisLabel: { color: '#a2b8af' } },
       yAxis: [
-        { type: 'value', axisLabel: { color: '#7e93ae' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } } },
-        { type: 'value', max: 100, axisLabel: { color: '#7e93ae', formatter: '{value}%' }, splitLine: { show: false } },
+        { type: 'value', axisLabel: { color: '#a2b8af' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } } },
+        { type: 'value', max: 100, axisLabel: { color: '#a2b8af', formatter: '{value}%' }, splitLine: { show: false } },
       ],
       series: [
-        { name: '提问数', type: 'bar', barWidth: 14, itemStyle: { color: '#334155', borderRadius: [3, 3, 0, 0] }, data: (payload.trend ?? []).map((item) => item.questions) },
+        { name: '提问数', type: 'bar', barWidth: 14, itemStyle: { color: '#538878', borderRadius: [3, 3, 0, 0] }, data: (payload.trend ?? []).map((item) => item.questions) },
         {
           name: '满意度',
           type: 'line',
           yAxisIndex: 1,
           smooth: true,
           symbolSize: 6,
-          itemStyle: { color: '#34d399' },
+          itemStyle: { color: '#eac587' },
           data: (payload.trend ?? []).map((item) => (item.satisfaction_rate == null ? null : Math.round(item.satisfaction_rate * 1000) / 10)),
         },
       ],
@@ -187,9 +187,9 @@ function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => 
                 <div key={item.name} style={{ display: 'flex', gap: 8, fontSize: 12.5 }}>
                   <span style={{ width: 90 }}>{item.name}</span>
                   <div style={{ flex: 1, background: 'rgba(255,255,255,0.06)', borderRadius: 4 }}>
-                    <div style={{ width: `${Math.min(100, item.share * 100)}%`, height: 8, background: '#3b82f6', borderRadius: 4 }} />
+                    <div style={{ width: `${Math.min(100, item.share * 100)}%`, height: 8, background: '#71b399', borderRadius: 4 }} />
                   </div>
-                  <span style={{ width: 46, textAlign: 'right', color: '#7e93ae' }}>{formatPercent(item.share)}</span>
+                  <span style={{ width: 46, textAlign: 'right', color: '#a2b8af' }}>{formatPercent(item.share)}</span>
                 </div>
               ))}
             </div>
@@ -203,10 +203,10 @@ function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => 
                   <div style={{ flex: 1, background: 'rgba(255,255,255,0.06)', borderRadius: 4 }}>
                     <div style={{ width: `${payload.emotions.total ? (item.count / payload.emotions.total) * 100 : 0}%`, height: 8, background: '#f59e0b', borderRadius: 4 }} />
                   </div>
-                  <span style={{ width: 46, textAlign: 'right', color: '#7e93ae' }}>{item.count}</span>
+                  <span style={{ width: 46, textAlign: 'right', color: '#a2b8af' }}>{item.count}</span>
                 </div>
               ))}
-              <p style={{ fontSize: 12, color: '#7e93ae' }}>负面占比 {formatPercent(payload.emotions.negative_share)}</p>
+              <p style={{ fontSize: 12, color: '#a2b8af' }}>负面占比 {formatPercent(payload.emotions.negative_share)}</p>
             </div>
           </div>
         </div>
@@ -218,7 +218,7 @@ function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => 
               {payload.hot_questions.slice(0, 10).map((item) => (
                 <div key={item.q} style={{ display: 'flex', gap: 8, fontSize: 12.5 }}>
                   <span className="grow">{item.q}</span>
-                  <span style={{ color: '#7e93ae' }}>{item.count}</span>
+                  <span style={{ color: '#a2b8af' }}>{item.count}</span>
                 </div>
               ))}
             </div>

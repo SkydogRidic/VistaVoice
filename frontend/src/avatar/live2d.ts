@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import { Live2DModel } from 'pixi-live2d-display/cubism4';
+import { Live2DModel, type Cubism4InternalModel } from 'pixi-live2d-display/cubism4';
 import { apiBase } from '../api/http';
 import { DEFAULT_AVATAR_PRESET } from './presets';
 import type {
@@ -18,6 +18,25 @@ Live2DModel.registerTicker(PIXI.Ticker);
 
 const SILENCE_GATE = 0.018;
 const MOUTH_RANGE = 0.065;
+
+/** Haru 的 pose3 默认选中平伸的 B 组手臂，待机动作首帧使用收拢的 A 组。 */
+function initializeHaruPose({ coreModel, pose }: Cubism4InternalModel) {
+  // 提前完成 Cubism 首次更新的 reset，避免它在第一次绘制时覆盖待机姿势。
+  pose?.updateParameters(coreModel, 0);
+  for (const side of ['L', 'R']) {
+    for (const group of ['A', 'B']) {
+      const part = `Part01Arm${side}${group}001`;
+      const value = group === 'A' ? 1 : 0;
+      coreModel.setParameterValueById(`ParamArm${side}${group}`, value);
+      coreModel.setParameterValueById(part, value);
+      coreModel.setPartOpacityById(part, value);
+    }
+  }
+  coreModel.setParameterValueById('ParamHandAngleL', 0.1);
+  coreModel.setParameterValueById('ParamHandAngleR', -0.1);
+  coreModel.saveParameters();
+  coreModel.update();
+}
 
 interface MotionRef {
   group: string;
@@ -48,6 +67,8 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
   let currentMotion = 'idle';
 
   let audioContext: AudioContext | null = null;
+  let volume = 1;
+  let outputGain: GainNode | null = null;
   let activeSource: AudioBufferSourceNode | null = null;
   let activeAnalyser: AnalyserNode | null = null;
   let samples: Float32Array<ArrayBuffer> | null = null;
@@ -110,6 +131,8 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
     speakSeq += 1;
     fetchAbort?.abort();
     fetchAbort = null;
+    outputGain?.disconnect();
+    outputGain = null;
     activeAnalyser = null;
     if (activeSource) {
       activeSource.onended = null;
@@ -136,6 +159,8 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
     const current = settle;
     settle = null;
     activeSource = null;
+    outputGain?.disconnect();
+    outputGain = null;
     activeAnalyser = null;
     energy = 0;
     mouthValue = 0;
@@ -152,10 +177,12 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
     if (!app || !model || !host) return;
     const width = Math.max(1, app.renderer.width / app.renderer.resolution);
     const height = Math.max(1, app.renderer.height / app.renderer.resolution);
-    model.anchor.set(0.5, 1);
-    const scale = Math.min((width * 0.98) / naturalWidth, (height * 0.98) / naturalHeight);
+    const portrait = host.closest('.visitor-shell');
+    model.anchor.set(0.5, portrait ? 0 : 1);
+    const zoom = portrait ? 1.65 : 0.98;
+    const scale = Math.min((width * zoom) / naturalWidth, (height * zoom) / naturalHeight);
     model.scale.set(scale);
-    model.position.set(width / 2, height - 2);
+    model.position.set(width / 2, portrait ? 0 : height - 2);
   };
 
   const resize = () => {
@@ -238,8 +265,9 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
           speakMotions = [];
         }
         // 口型完全由我们的 TTS 能量驱动，关闭库自带的随机口型/唇形参数。
-        const internal = model.internalModel as unknown as { lipSync: boolean };
+        const internal = model.internalModel as Cubism4InternalModel;
         internal.lipSync = false;
+        if (modelUrl.endsWith('/haru_greeter_t05.model3.json')) initializeHaruPose(internal);
         app.stage.addChild(model);
         naturalWidth = Math.max(1, model.width);
         naturalHeight = Math.max(1, model.height);
@@ -318,7 +346,9 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
             analyserNode.smoothingTimeConstant = 0;
             source.buffer = buffer;
             source.connect(analyserNode);
-            analyserNode.connect(audio.destination);
+            outputGain = audio.createGain();
+            outputGain.gain.value = volume;
+            analyserNode.connect(outputGain).connect(audio.destination);
             activeSource = source;
             activeAnalyser = analyserNode;
             samples = new Float32Array(analyserNode.fftSize);
@@ -332,6 +362,8 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
           } catch (error) {
             if (seq !== speakSeq) return;
             activeSource = null;
+            outputGain?.disconnect();
+            outputGain = null;
             activeAnalyser = null;
             currentState = 'idle';
             setChip(`Live2D 声音暂不可用：${error instanceof Error ? error.message.slice(0, 80) : '未知错误'}`, 'warn');
@@ -341,6 +373,11 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
           }
         })();
       });
+    },
+
+    setVolume(value: number) {
+      volume = Math.min(1, Math.max(0, value));
+      if (outputGain) outputGain.gain.value = volume;
     },
 
     stopSpeaking(): void {
