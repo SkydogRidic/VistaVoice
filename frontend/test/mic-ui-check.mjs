@@ -27,8 +27,10 @@ await page.getByRole('button', { name: '语音提问' }).click();
 await page.getByText('语音提问', { exact: true }).first().waitFor();
 await page.getByRole('button', { name: '● 开始录音' }).click();
 await page.getByRole('button', { name: '■ 停止并识别' }).waitFor({ timeout: 15000 });
+await page.waitForSelector('.voice-wave-canvas[data-active="true"]', { timeout: 10000 });
 await page.waitForTimeout(600);
 await page.getByRole('button', { name: '■ 停止并识别' }).click();
+await page.locator('.voice-preview audio').waitFor({ timeout: 10000 });
 await page.locator('.modal textarea').last().waitFor({ timeout: 15000 });
 await page.waitForFunction(() => {
   const areas = [...document.querySelectorAll('textarea')];
