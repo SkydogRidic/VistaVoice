@@ -6,6 +6,12 @@ X-Juan 是一个可本机运行的参考项目：把景区知识库问答、RAG�
 
 > **支持平台：** Windows 10/11 + WSL2（Ubuntu）+ NVIDIA GPU。启动脚本和本机 TTS 路线按这套环境编写并实测。
 
+## 项目来源与数据说明
+
+本项目的数据与任务背景源于作者团队完成第十五届“中国软件杯”大学生软件设计大赛赛题 **A5「景区导览服务 AI 数字人」** 的实践（相关参赛作品获全国三等奖）。**本仓库不是参赛提交作品**，而是在该赛题基础上继续开发的独立开源项目，不代表大赛组委会或出题企业的立场，也不表示其认可或背书。
+
+演示所用的 `backend/seed/` 景区资料和游客行为数据，来自大赛官方公开的[示范景区公开资料包](https://www.cnsoftbei.com/uploadfile/2026/0323/20260323113204906.zip)（赛题介绍见 [A5 赛题页面](https://www.cnsoftbei.com/content-3-1245-1.html)）。这些数据的相关权利归原权利人所有，本项目仅将其用于学习、研究和技术演示，不对其主张著作权或授予额外许可。如权利人认为本仓库的使用方式不妥，请联系我们处理。
+
 ## 功能特性
 
 - **多景区 RAG**：每个景区有独立知识库，支持文档上传、切块、审核、版本、检索和引用来源。演示数据包括灵山胜境和拈花湾禅意小镇。
@@ -172,7 +178,7 @@ python3.13 -m venv --system-site-packages /root/f5-venv
 powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 ```
 
-或者直接双击 `启动演示.bat`。脚本会启动后端、WSL 里的 F5 worker 和 Vite 前端；如果 `backend/data/xiaojuan.db` 不存在，会调用 `backend/scripts/seed.py` 导入 `backend/seed/` 里的示例数据。
+或者直接双击 `start-demo.bat`。脚本会启动后端、WSL 里的 F5 worker 和 Vite 前端；如果 `backend/data/xiaojuan.db` 不存在，会调用 `backend/scripts/seed.py` 导入 `backend/seed/` 里的示例数据。
 
 首次运行会：
 
@@ -191,7 +197,7 @@ powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 | 后端 API 文档 | <http://127.0.0.1:8765/docs> |
 | 技能与人设 | <http://127.0.0.1:5174/admin/skills> |
 
-停止演示：双击 `停止演示.bat`，或运行：
+停止演示：双击 `stop-demo.bat`，或运行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
@@ -216,7 +222,7 @@ Live2D 示例模型文件**不随本仓库再分发**（Live2D Free Material Lic
 powershell -ExecutionPolicy Bypass -File .\download-avatar-models.ps1
 ```
 
-也可以双击 `下载数字人模型.bat`。脚本从 Live2D 官方的样例数据服务器下载；使用即表示同意 [Live2D 无偿提供素材使用授权协议](https://www.live2d.com/eula/live2d-free-material-license-agreement_cn.html) 和 [Live2D Cubism 示例数据利用条件](https://www.live2d.com/eula/live2d-sample-model-terms_cn.html)。如果 Vite 已启动，下载后重启 dev server 再刷新页面。
+也可以双击 `download-avatar-models.bat`。脚本从 Live2D 官方的样例数据服务器下载；使用即表示同意 [Live2D 无偿提供素材使用授权协议](https://www.live2d.com/eula/live2d-free-material-license-agreement_cn.html) 和 [Live2D Cubism 示例数据利用条件](https://www.live2d.com/eula/live2d-sample-model-terms_cn.html)。如果 Vite 已启动，下载后重启 dev server 再刷新页面。
 
 ## 修改讲解员人设
 
@@ -287,7 +293,7 @@ cd backend
 - 密钥可通过 `XJ_LLM_API_KEY` / `DOUBAO_TTS_*` 或管理后台提供；管理后台保存的值写入被忽略的运行时配置文件。
 - 如果凭据曾经公开或 push 出去，要视为已泄露：立即撤销并轮换，必要时从 Git 历史中清除（例如 `git filter-repo`）。
 - 演示默认账号（`admin / admin`）、进程内限流和输入防护仅适合本地演示，不能当作公网安全加固方案。
-- 只克隆你有权使用的录音。仓库内的种子数据是演示数据；再分发前请确认其来源与使用条款。
+- 只克隆你有权使用的录音。仓库内的种子数据来自赛题公开资料包，来源与权利说明见「项目来源与数据说明」。
 
 ## 许可证与第三方声明
 
@@ -303,7 +309,7 @@ cd backend
 | F5-TTS v1 Base 权重 | 语音合成模型 | **CC-BY-NC-4.0**（非商用）— <https://huggingface.co/SWivid/F5-TTS> |
 | Vocos mel-24kHz | 声码器权重 | MIT — <https://huggingface.co/charactr/vocos-mel-24khz> |
 | faster-whisper large-v3（Systran CTranslate2 转换） | 语音识别 | MIT — <https://huggingface.co/Systran/faster-whisper-large-v3> |
-| 演示种子数据 | 景区文档与游客行为工作簿 | 随附的演示数据；再分发前请确认来源和使用条款 |
+| 演示种子数据 | 景区文档与游客行为工作簿 | 来自[第十五届“中国软件杯” A5 赛题公开资料包](https://www.cnsoftbei.com/content-3-1245-1.html)；版权归原权利人，本项目不授予额外许可 |
 | 其他 Python 与 npm 依赖 | 运行时工具 | 各自包的许可证 |
 
 如需商用，请自行核验上游模型和素材的许可；特别是 F5-TTS v1 Base 权重为非商用条款。

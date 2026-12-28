@@ -167,7 +167,7 @@ Write-Host ("  接口文档        {0}/docs" -f $B)
 Write-Host '------------------------------------------------------------' -ForegroundColor DarkGray
 Write-Host '  提示：' -ForegroundColor DarkGray
 Write-Host '   · 对话页若回答像原文摘录，说明还没配大模型密钥（去后台「模型设置」填）' -ForegroundColor DarkGray
-Write-Host '   · 停止：双击根目录的 停止演示.bat（或运行 stop-demo.ps1）' -ForegroundColor DarkGray
+Write-Host '   · 停止：双击根目录的 stop-demo.bat（或运行 stop-demo.ps1）' -ForegroundColor DarkGray
 Write-Host '============================================================' -ForegroundColor DarkGray
 
 if (-not $NoBrowser) {

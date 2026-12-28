@@ -18,7 +18,7 @@ if not "%~1"=="" for %%a in (%*) do (
 )
 
 if defined SHOWHELP (
-    echo 用法: 启动后台.bat [--reload] [--reseed]
+    echo 用法: start-backend.bat [--reload] [--reseed]
     echo.
     echo   （无参数）   检查 Python / 依赖 / 大模型密钥 / 数据库，启动后台并打开页面
     echo   --reload   热重载模式（修改 .py 自动重启）
@@ -78,7 +78,7 @@ if defined RESEED (
         exit /b 1
     )
 ) else if exist "data\xiaojuan.db" (
-    echo [4/5] 数据库已存在 data\xiaojuan.db（重导用: 启动后台.bat --reseed）
+    echo [4/5] 数据库已存在 data\xiaojuan.db（重导用: start-backend.bat --reseed）
 ) else (
     echo [4/5] 首次运行，正在导入示范景区资料包 ...
     python scripts\seed.py

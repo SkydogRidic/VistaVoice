@@ -6,6 +6,12 @@ X-Juan is a locally runnable reference project for a scenic-area knowledge-base 
 
 > **Platform:** Windows 10/11 + WSL2 (Ubuntu) + an NVIDIA GPU. The startup scripts and local TTS path are written and tested for this setup.
 
+## Origin and data notice
+
+The project's data and task background grew out of the author team's work on **Topic A5, "Scenic-Area Guiding Service AI Digital Human"**, at the 15th "China Software Cup" College Student Software Design Competition (related entry: National Third Prize). **This repository is not the competition submission**; it is an independent open-source project developed further from that topic. It does not represent the official position of, or imply endorsement by, the competition organizers or the topic sponsor.
+
+The scenic-area documents and visitor-behaviour workbook under `backend/seed/` come from the [official public demo scenic-area data package](https://www.cnsoftbei.com/uploadfile/2026/0323/20260323113204906.zip) released for the topic (see the [A5 topic page](https://www.cnsoftbei.com/content-3-1245-1.html)). All rights in that data remain with their respective owners. This project uses the data for learning, research and technical demonstration only and claims no ownership or additional license over it. If a rights holder believes our use is inappropriate, please contact us and we will address it.
+
 ## Features
 
 - **Multi-area RAG** — independent knowledge bases per scenic area, document upload, chunking, review, versioning, search and source citations. The demo includes 灵山胜境 and 拈花湾禅意小镇.
@@ -172,7 +178,7 @@ If no LLM key is configured, the single-turn API falls back to extractive answer
 powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 ```
 
-or double-click `启动演示.bat`. The script starts the backend, the WSL F5 worker and the Vite dev server. If `backend/data/xiaojuan.db` is missing it runs `backend/scripts/seed.py` with the sample data in `backend/seed/`.
+or double-click `start-demo.bat`. The script starts the backend, the WSL F5 worker and the Vite dev server. If `backend/data/xiaojuan.db` is missing it runs `backend/scripts/seed.py` with the sample data in `backend/seed/`.
 
 On first run:
 
@@ -191,7 +197,7 @@ URLs:
 | Backend API docs | <http://127.0.0.1:8765/docs> |
 | Skills and persona | <http://127.0.0.1:5174/admin/skills> |
 
-Stop the demo with `停止演示.bat` or:
+Stop the demo with `stop-demo.bat` or:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
@@ -216,7 +222,7 @@ Live2D sample model files are **not redistributed in this repository** (the Live
 powershell -ExecutionPolicy Bypass -File .\download-avatar-models.ps1
 ```
 
-or double-click `下载数字人模型.bat`. The script downloads from the official Live2D sample-data server; by using it you agree to the [Live2D Free Material License Agreement](https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html) and [Live2D Cubism Sample Data Terms](https://www.live2d.com/eula/live2d-sample-model-terms_en.html). Restart the Vite dev server after downloading if it was already running, then refresh the page.
+or double-click `download-avatar-models.bat`. The script downloads from the official Live2D sample-data server; by using it you agree to the [Live2D Free Material License Agreement](https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html) and [Live2D Cubism Sample Data Terms](https://www.live2d.com/eula/live2d-sample-model-terms_en.html). Restart the Vite dev server after downloading if it was already running, then refresh the page.
 
 ## Customising the guide persona
 
@@ -287,7 +293,7 @@ This repository follows the usual open-source rule: **commit templates, not secr
 - Keys can be supplied through `XJ_LLM_API_KEY` / `DOUBAO_TTS_*` or the admin console. The admin console writes secrets to the ignored runtime-settings file.
 - If a credential was ever published or pushed, treat it as compromised: revoke and rotate it, then remove it from Git history if necessary (for example with `git filter-repo`).
 - The demo's authentication defaults (`admin / admin`), per-process rate limits and request guards are suitable for local demos, not as hardened internet-facing security.
-- Only clone voices from recordings you have permission to use. The bundled seed data is demo data; review its provenance and usage terms before redistribution.
+- Only clone voices from recordings you have permission to use. The bundled seed data comes from the competition's public data package; see "Origin and data notice" for its source and rights.
 
 ## License and third-party notices
 
@@ -303,7 +309,7 @@ This license does **not** override the terms of third-party components, model we
 | F5-TTS v1 Base weights | Speech synthesis model | **CC-BY-NC-4.0** (non-commercial) — <https://huggingface.co/SWivid/F5-TTS> |
 | Vocos mel-24kHz | Vocoder weights | MIT — <https://huggingface.co/charactr/vocos-mel-24khz> |
 | faster-whisper large-v3 (Systran CTranslate2 conversion) | Speech recognition | MIT — <https://huggingface.co/Systran/faster-whisper-large-v3> |
-| Demo seed data | scenic documents and visitor-behaviour workbook | bundled demo data; check provenance and usage terms before redistribution |
+| Demo seed data | scenic documents and visitor-behaviour workbook | from the [15th "China Software Cup" topic A5 public data package](https://www.cnsoftbei.com/content-3-1245-1.html); rights remain with their owners; no additional license is granted here |
 | Other Python and npm dependencies | Runtime tooling | per-package licenses |
 
 If you need commercial use, review the upstream model and asset licenses yourself; in particular, the F5-TTS v1 Base weights are non-commercial.

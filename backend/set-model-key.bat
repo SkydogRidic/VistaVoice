@@ -25,7 +25,7 @@ echo.
 python scripts\check_llm.py
 if errorlevel 1 goto :verify_failed
 echo.
-echo [OK] 验证通过。关掉这个窗口，重新运行 启动后台.bat，问答就由大模型生成。
+echo [OK] 验证通过。关掉这个窗口，重新运行 start-backend.bat，问答就由大模型生成。
 pause
 exit /b 0
 

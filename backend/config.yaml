@@ -26,7 +26,7 @@ embedding:
 #   Qwen：    api_base: "https://dashscope.aliyuncs.com/compatible-mode/v1"  model: "qwen-plus"
 #   本机：    api_base: "http://127.0.0.1:11434/v1"                    model: "qwen2.5:7b"（Ollama，不需要密钥）
 # 密钥留空即可：后台从环境变量 XJ_LLM_API_KEY 读取，不把 key 写进文件。
-# 保存密钥：双击 设置模型密钥.bat；检查配置：python scripts/check_llm.py
+# 保存密钥：双击 set-model-key.bat；检查配置：python scripts/check_llm.py
 llm:
   api_base: "https://api.deepseek.com/v1"
   api_key: ""                 # 留空，实际密钥从环境变量 XJ_LLM_API_KEY 读取
