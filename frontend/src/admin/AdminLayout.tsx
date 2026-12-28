@@ -1,17 +1,19 @@
+import { MountainMark, Icon, type IconName } from '../components/Art';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { canAccess, ROLE_LABELS, useAuth, type Section } from '../auth/AuthContext';
 import { useTheme } from '../lib/theme';
 
-const NAV: { section: Section; path: string; label: string; icon: string }[] = [
-  { section: 'dashboard', path: '/admin/dashboard', label: '运营总览', icon: '◈' },
-  { section: 'knowledge', path: '/admin/knowledge', label: '知识库', icon: '▤' },
-  { section: 'avatar', path: '/admin/avatar', label: '数字人', icon: '◉' },
-  { section: 'voices', path: '/admin/voices', label: '声音库', icon: '♫' },
-  { section: 'skills', path: '/admin/skills', label: '技能与人设', icon: '✦' },
-  { section: 'models', path: '/admin/models', label: '模型设置', icon: '⚡' },
-  { section: 'reports', path: '/admin/reports', label: '数据报告', icon: '▥' },
-  { section: 'screen', path: '/admin/screen', label: '数据大屏', icon: '▩' },
-  { section: 'system', path: '/admin/system', label: '系统管理', icon: '⚙' },
+const NAV: { section: Section; path: string; label: string; icon: IconName }[] = [
+  { section: 'dashboard', path: '/admin/dashboard', label: '运营总览', icon: 'grid' },
+  { section: 'knowledge', path: '/admin/knowledge', label: '知识库', icon: 'book' },
+  { section: 'avatar', path: '/admin/avatar', label: '数字人', icon: 'user' },
+  { section: 'voices', path: '/admin/voices', label: '声音库', icon: 'sound' },
+  { section: 'skills', path: '/admin/skills', label: '技能与人设', icon: 'chat' },
+  { section: 'models', path: '/admin/models', label: '模型设置', icon: 'panel' },
+  { section: 'reports', path: '/admin/reports', label: '数据报告', icon: 'chart' },
+  { section: 'screen', path: '/admin/screen', label: '数据大屏', icon: 'mountain' },
+  { section: 'system', path: '/admin/system', label: '系统管理', icon: 'menu' },
 ];
 
 const TITLES: Record<string, string> = {
@@ -30,6 +32,15 @@ export function AdminLayout() {
   useTheme('admin');
   const { user, role, logout } = useAuth();
   const location = useLocation();
+  const [compact, setCompact] = useState(false);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => setMenu(false), [location.pathname]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [menu]);
   const navigate = useNavigate();
 
   const section = (NAV.find((item) => location.pathname.startsWith(item.path))?.section ?? 'dashboard') as Section;
@@ -42,39 +53,35 @@ export function AdminLayout() {
   };
 
   return (
-    <div className="admin-shell">
-      <aside className="admin-sidebar">
+    <div className="admin-shell" data-compact={compact} data-menu={menu}>
+      {menu && <button className="menu-shade" aria-label="关闭菜单" onClick={() => setMenu(false)}/>}
+      <aside className="admin-sidebar" id="admin-sidebar">
         <div className="admin-brand">
-          <span className="mark">灵</span>
+          <MountainMark/>
           <div>
             <strong>灵山智游</strong>
-            <small>CONTENT DESK</small>
+            <small>运营管理后台</small>
           </div>
         </div>
         <nav className="admin-nav">
           {allowedNav.map((item) => (
-            <NavLink key={item.path} to={item.path} className={({ isActive }) => (isActive ? 'active' : '')}>
-              <span className="ic">{item.icon}</span>
-              {item.label}
+            <NavLink key={item.path} title={item.label} aria-label={item.label} to={item.path} className={({ isActive }) => (isActive ? 'active' : '')}>
+              <Icon name={item.icon} size={18}/><span>{item.label}</span>
             </NavLink>
           ))}
-          <a href="/visitor/welcome">
-            <span className="ic">↗</span> 游客端预览
+          <a href="/visitor/welcome" title="游客端预览" aria-label="游客端预览">
+            <Icon name="go" size={18}/><span>游客端预览</span>
           </a>
         </nav>
-        <div className="admin-foot">
-          后端 API · /api
-          <br />
-          身份：{role ? ROLE_LABELS[role] ?? role : '—'}
-          <br />
-          接口交付包 v1.0
-        </div>
       </aside>
 
       <div className="admin-main">
         <header className="admin-topbar">
+          <button className="admin-btn rail-toggle" aria-controls="admin-sidebar" aria-expanded={!compact}
+            aria-label={compact ? '展开导航' : '收起导航'} onClick={() => setCompact(!compact)}><Icon name="panel"/></button>
+          <button className="admin-btn mobile-toggle" aria-controls="admin-sidebar" aria-expanded={menu}
+            aria-label="打开导航" onClick={() => setMenu(true)}><Icon name="menu"/></button>
           <h1>{TITLES[location.pathname] ?? '运营后台'}</h1>
-          <span className="crumb">灵山智游 / {TITLES[location.pathname] ?? '—'}</span>
           <span className="grow" />
           <span className="user-chip">
             <b>{user}</b>

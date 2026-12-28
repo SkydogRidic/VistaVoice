@@ -1,5 +1,6 @@
+import { MountainMark } from '../components/Art';
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../lib/theme';
 
@@ -39,20 +40,20 @@ export function Login() {
     <div className="login-shell">
       <form className="login-card" onSubmit={(event) => void submit(event)}>
         <div className="admin-brand" style={{ borderBottom: 'none', paddingBottom: 6 }}>
-          <span className="mark">灵</span>
+          <MountainMark/>
           <div>
             <strong>灵山智游 · 运营后台</strong>
-            <small>CONTENT DESK</small>
+            <small>LINGSHAN GUIDE</small>
           </div>
         </div>
         <p className="sub">登录后可管理知识库、数字人形象与数据报告。</p>
         <div className="field">
-          <label className="admin-label">用户名</label>
-          <input className="admin-input" value={username} autoComplete="username" onChange={(event) => setUsername(event.target.value)} placeholder="admin" />
+          <label htmlFor="username" className="admin-label">用户名</label>
+          <input id="username" className="admin-input" value={username} autoComplete="username" onChange={(event) => setUsername(event.target.value)} placeholder="admin" />
         </div>
         <div className="field">
-          <label className="admin-label">密码</label>
-          <input
+          <label htmlFor="password" className="admin-label">密码</label>
+          <input id="password"
             className="admin-input"
             type="password"
             value={password}
@@ -66,8 +67,8 @@ export function Login() {
           {busy ? '登录中…' : '进入后台'}
         </button>
         <div className="login-hint">
-          <span>默认账号 admin / admin（交接版）</span>
-          <span>JWT · 2h</span>
+          <Link to="/">← 返回入口</Link>
+          <Link to="/visitor/welcome">前往游客端 →</Link>
         </div>
       </form>
     </div>

@@ -7,9 +7,9 @@ import { useApi } from '../lib/hooks';
 import { formatNumber, formatPercent } from '../lib/format';
 
 const AXIS_STYLE = {
-  axisLine: { lineStyle: { color: 'rgba(126,147,174,.35)' } },
-  axisLabel: { color: '#7e93ae', fontSize: 11 },
-  splitLine: { lineStyle: { color: 'rgba(126,147,174,.12)' } },
+  axisLine: { lineStyle: { color: 'rgba(154,184,171,.35)' } },
+  axisLabel: { color: '#a2b8af', fontSize: 11 },
+  splitLine: { lineStyle: { color: 'rgba(154,184,171,.12)' } },
 };
 
 export function Dashboard() {
@@ -24,17 +24,17 @@ export function Dashboard() {
     return {
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis' },
-      legend: { textStyle: { color: '#7e93ae' }, top: 0 },
+      legend: { textStyle: { color: '#a2b8af' }, top: 0 },
       grid: { left: 40, right: 40, top: 36, bottom: 26 },
       xAxis: { type: 'category', data: trend.map((item) => item.date.slice(5)), ...AXIS_STYLE },
       yAxis: [
-        { type: 'value', name: '提问', ...AXIS_STYLE },
-        { type: 'value', name: '满意度', max: 1, min: 0, axisLabel: { color: '#7e93ae', formatter: (value: number) => `${Math.round(value * 100)}%` }, splitLine: { show: false } },
+        { type: 'value', ...AXIS_STYLE },
+        { type: 'value', max: 1, min: 0, axisLabel: { color: '#a2b8af', formatter: (value: number) => `${Math.round(value * 100)}%` }, splitLine: { show: false } },
       ],
       series: [
-        { name: '提问数', type: 'line', smooth: true, data: trend.map((item) => item.questions), itemStyle: { color: '#2be3f5' }, areaStyle: { color: 'rgba(43,227,245,.1)' } },
-        { name: '会话数', type: 'line', smooth: true, data: trend.map((item) => item.sessions), itemStyle: { color: '#ffc24b' } },
-        { name: '满意度', type: 'line', smooth: true, yAxisIndex: 1, data: trend.map((item) => item.satisfaction_rate), itemStyle: { color: '#3ddc97' } },
+        { name: '提问数', type: 'line', smooth: true, data: trend.map((item) => item.questions), itemStyle: { color: '#9edabe' }, areaStyle: { color: 'rgba(136,207,174,.1)' } },
+        { name: '会话数', type: 'line', smooth: true, data: trend.map((item) => item.sessions), itemStyle: { color: '#eac587' } },
+        { name: '满意度', type: 'line', smooth: true, yAxisIndex: 1, data: trend.map((item) => item.satisfaction_rate), itemStyle: { color: '#78c8cb' } },
       ],
     };
   }, [dash.data]);
@@ -44,14 +44,14 @@ export function Dashboard() {
     return {
       backgroundColor: 'transparent',
       tooltip: { trigger: 'item' },
-      legend: { textStyle: { color: '#7e93ae' }, bottom: 0, type: 'scroll' },
+      legend: { textStyle: { color: '#a2b8af' }, bottom: 0, type: 'scroll' },
       series: [
         {
           type: 'pie',
           radius: ['46%', '70%'],
           center: ['50%', '44%'],
-          itemStyle: { borderColor: '#0b1526', borderWidth: 2 },
-          label: { color: '#dce7f5', fontSize: 11, formatter: '{b}\n{d}%' },
+          itemStyle: { borderColor: '#192e29', borderWidth: 2 },
+          label: { color: '#eef4ef', fontSize: 11, formatter: '{b}\n{d}%' },
           data: rows.map((row) => ({ name: row.name, value: row.count })),
         },
       ],
@@ -66,7 +66,7 @@ export function Dashboard() {
       grid: { left: 46, right: 16, top: 16, bottom: 26 },
       xAxis: { type: 'category', data: rows.map((row) => row.emotion), ...AXIS_STYLE },
       yAxis: { type: 'value', ...AXIS_STYLE },
-      series: [{ type: 'bar', data: rows.map((row) => row.count), barWidth: 22, itemStyle: { color: '#2be3f5', borderRadius: [4, 4, 0, 0] } }],
+      series: [{ type: 'bar', data: rows.map((row) => row.count), barWidth: 22, itemStyle: { color: '#9edabe', borderRadius: [4, 4, 0, 0] } }],
     };
   }, [dash.data]);
 
@@ -78,11 +78,11 @@ export function Dashboard() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div className="toolbar">
+      <div className="toolbar dashboard-filters">
         <span className="admin-label" style={{ margin: 0 }}>
           景区
         </span>
-        <select className="admin-select" style={{ width: 200 }} value={areaId} onChange={(event) => setAreaId(event.target.value)}>
+        <select className="admin-select" aria-label="景区" style={{ width: 200 }} value={areaId} onChange={(event) => setAreaId(event.target.value)}>
           <option value="">全部景区</option>
           {(areas.data ?? []).map((area) => (
             <option key={area.id} value={area.id}>
@@ -93,7 +93,7 @@ export function Dashboard() {
         <span className="admin-label" style={{ margin: 0 }}>
           周期
         </span>
-        <select className="admin-select" style={{ width: 120 }} value={days} onChange={(event) => setDays(Number(event.target.value))}>
+        <select className="admin-select" aria-label="周期" style={{ width: 120 }} value={days} onChange={(event) => setDays(Number(event.target.value))}>
           <option value={7}>近 7 天</option>
           <option value={30}>近 30 天</option>
           <option value={90}>近 90 天</option>
@@ -157,9 +157,9 @@ export function Dashboard() {
           <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
             {dash.data.hot_questions.slice(0, 10).map((row, index) => (
               <div key={`${row.q}-${index}`} style={{ display: 'flex', gap: 8, fontSize: 12.5, alignItems: 'baseline' }}>
-                <span style={{ color: '#2be3f5', width: 18 }}>{index + 1}</span>
+                <span style={{ color: '#9edabe', width: 18 }}>{index + 1}</span>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.q}</span>
-                <span style={{ color: '#7e93ae' }}>{row.count}</span>
+                <span style={{ color: '#a2b8af' }}>{row.count}</span>
               </div>
             ))}
             {!dash.data.hot_questions.length && <div className="empty">暂无数据</div>}
@@ -182,12 +182,12 @@ export function Dashboard() {
               ['待处理反馈', dash.data.pipeline.pending_feedback],
             ].map(([label, value]) => (
               <div key={String(label)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#7e93ae' }}>{label}</span>
+                <span style={{ color: '#a2b8af' }}>{label}</span>
                 <b style={{ fontVariantNumeric: 'tabular-nums' }}>{formatNumber(Number(value))}</b>
               </div>
             ))}
             {overview.data && (
-              <div style={{ fontSize: 11.5, color: '#7e93ae', marginTop: 6 }}>
+              <div style={{ fontSize: 11.5, color: '#a2b8af', marginTop: 6 }}>
                 向量：{overview.data.embedding.provider} / {overview.data.embedding.model}（{overview.data.embedding.dim} 维）
               </div>
             )}

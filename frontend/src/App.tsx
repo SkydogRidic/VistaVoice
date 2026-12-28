@@ -1,16 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './admin/RequireAuth';
 import { AdminLayout } from './admin/AdminLayout';
 import { Login } from './admin/Login';
-import { Dashboard } from './admin/Dashboard';
-import { Knowledge } from './admin/Knowledge';
-import { AvatarConfig } from './admin/AvatarConfig';
-import { Models } from './admin/Models';
-import { Skills } from './admin/Skills';
-import { Voices } from './admin/Voices';
-import { Reports } from './admin/Reports';
-import { Screen } from './admin/Screen';
-import { System } from './admin/System';
 import { VisitorShell } from './visitor/VisitorShell';
 import { Welcome } from './visitor/Welcome';
 import { Chat } from './visitor/Chat';
@@ -18,6 +10,16 @@ import { RoutePlanPage as RoutePlan } from './visitor/RoutePlan';
 import { Locate } from './visitor/Locate';
 import { Attraction } from './visitor/Attraction';
 import { EntryPage } from './EntryPage';
+
+const Dashboard = lazy(() => import('./admin/Dashboard').then(m => ({ default: m.Dashboard })));
+const Knowledge = lazy(() => import('./admin/Knowledge').then(m => ({ default: m.Knowledge })));
+const AvatarConfig = lazy(() => import('./admin/AvatarConfig').then(m => ({ default: m.AvatarConfig })));
+const Models = lazy(() => import('./admin/Models').then(m => ({ default: m.Models })));
+const Skills = lazy(() => import('./admin/Skills').then(m => ({ default: m.Skills })));
+const Voices = lazy(() => import('./admin/Voices').then(m => ({ default: m.Voices })));
+const Reports = lazy(() => import('./admin/Reports').then(m => ({ default: m.Reports })));
+const Screen = lazy(() => import('./admin/Screen').then(m => ({ default: m.Screen })));
+const System = lazy(() => import('./admin/System').then(m => ({ default: m.System })));
 
 function NotFound() {
   return (
@@ -33,50 +35,52 @@ function NotFound() {
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/" element={<EntryPage />} />
-      {/* 旧书签：游客端联调台已收进管理端「数字人」页。 */}
-      <Route path="/visitor/avatar-lab" element={<Navigate to="/admin/avatar" replace />} />
+    <Suspense fallback={<div role="status" style={{ padding: 32 }}>正在加载页面…</div>}>
+      <Routes>
+        <Route path="/" element={<EntryPage />} />
+        {/* 旧书签：游客端联调台已收进管理端「数字人」页。 */}
+        <Route path="/visitor/avatar-lab" element={<Navigate to="/admin/avatar" replace />} />
 
-      <Route path="/visitor" element={<VisitorShell />}>
-        <Route index element={<Navigate to="/visitor/welcome" replace />} />
-        <Route path="welcome" element={<Welcome />} />
-        <Route path="chat" element={<Chat />} />
-        <Route path="route" element={<RoutePlan />} />
-        <Route path="locate" element={<Locate />} />
-        <Route path="poi/:attractionId" element={<Attraction />} />
-      </Route>
+        <Route path="/visitor" element={<VisitorShell />}>
+          <Route index element={<Navigate to="/visitor/welcome" replace />} />
+          <Route path="welcome" element={<Welcome />} />
+          <Route path="chat" element={<Chat />} />
+          <Route path="route" element={<RoutePlan />} />
+          <Route path="locate" element={<Locate />} />
+          <Route path="poi/:attractionId" element={<Attraction />} />
+        </Route>
 
-      <Route path="/admin/login" element={<Login />} />
-      <Route
-        path="/admin"
-        element={
-          <RequireAuth>
-            <AdminLayout />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<Navigate to="/admin/dashboard" replace />} />
-        <Route path="dashboard" element={<Dashboard />} />
-        <Route path="knowledge" element={<Knowledge />} />
-        <Route path="avatar" element={<AvatarConfig />} />
-        <Route path="voices" element={<Voices />} />
-        <Route path="skills" element={<Skills />} />
-        <Route path="models" element={<Models />} />
-        <Route path="reports" element={<Reports />} />
-        <Route path="system" element={<System />} />
-      </Route>
+        <Route path="/admin/login" element={<Login />} />
+        <Route
+          path="/admin"
+          element={
+            <RequireAuth>
+              <AdminLayout />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="knowledge" element={<Knowledge />} />
+          <Route path="avatar" element={<AvatarConfig />} />
+          <Route path="voices" element={<Voices />} />
+          <Route path="skills" element={<Skills />} />
+          <Route path="models" element={<Models />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="system" element={<System />} />
+        </Route>
 
-      <Route
-        path="/admin/screen"
-        element={
-          <RequireAuth>
-            <Screen />
-          </RequireAuth>
-        }
-      />
+        <Route
+          path="/admin/screen"
+          element={
+            <RequireAuth>
+              <Screen />
+            </RequireAuth>
+          }
+        />
 
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   );
 }
