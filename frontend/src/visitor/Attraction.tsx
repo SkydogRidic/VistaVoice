@@ -1,8 +1,18 @@
+import { Illustration } from './Gallery';
+import { Icon } from '../components/Art';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../lib/hooks';
 import { publicApi } from '../api/endpoints';
 import { Loading, ErrorState, EmptyState } from '../components/States';
 import { useVisitor } from './VisitorContext';
+
+// Normal pace in backend/app/services/routing.py. The detail endpoint omits stay_min.
+const minutes: Record<string, number> = {
+  灵山大佛: 60, 灵山梵宫: 50, 五印坛城: 40, 佛教文化博览馆: 40, 香月花街: 40,
+  九龙灌浴: 30, 祥符禅寺: 30, 五灯湖: 30, 梵天花海: 30, 拈花堂: 30, 鹿鸣谷: 30,
+  无尽意斋: 25, 灵山大照壁: 15, 五明桥: 10, 佛足坛: 15, 五智门: 15, 菩提大道: 15,
+  降魔浮雕: 15, 阿育王柱: 15, 百子戏弥勒: 10, 曼飞龙塔: 15,
+};
 
 export function Attraction() {
   const { attractionId = '' } = useParams();
@@ -21,11 +31,12 @@ export function Attraction() {
 
   const sections: { title: string; value?: string }[] = [
     { title: '位置', value: data.location },
+    { title: '景点简介', value: data.params },
     { title: '核心功能', value: data.core_function },
     { title: '文化解读', value: data.culture },
     { title: '亮点', value: data.highlights },
     { title: '演出信息', value: data.performance_info },
-    { title: '备注', value: data.remark },
+    { title: '游览提示', value: data.remark },
   ];
 
   return (
@@ -34,19 +45,25 @@ export function Attraction() {
         <div>
           <p style={{ marginBottom: 4 }}>
             <Link to="/visitor/locate" className="link">
-              ← 返回定位
+              ← 返回景点
             </Link>
             {scene ? <span style={{ marginLeft: 10 }}>{scene.name}</span> : null}
           </p>
           <h1>{data.name}</h1>
-          <p>{data.params}</p>
+          <p>建议停留约 {minutes[data.name] ?? 20} 分钟</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={ask}>
-          ◉ 问讲解员
+          <Icon name="sound"/>听{scene?.avatar?.name ?? "小娟"}讲解
         </button>
       </div>
 
-      <div className="attraction-detail">
+      <div className="poi-layout">
+        <aside className="card">
+          <Illustration name={data.name}/>
+          <small>景点插画 · 仅供示意</small>
+          <Link to="/visitor/route" className="btn btn-ghost"><Icon name="clock"/>规划游览时长</Link>
+        </aside>
+        <div className="attraction-detail">
         {sections
           .filter((item) => item.value)
           .map((item) => (
@@ -56,6 +73,7 @@ export function Attraction() {
             </section>
           ))}
         {!sections.some((item) => item.value) && <EmptyState title="暂无详细资料" hint="可以直接向讲解员提问。" />}
+        </div>
       </div>
     </div>
   );

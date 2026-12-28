@@ -1,3 +1,5 @@
+import { Gallery } from './Gallery';
+import { Icon } from '../components/Art';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { publicApi } from '../api/endpoints';
@@ -6,7 +8,7 @@ import { useApi } from '../lib/hooks';
 import { formatPercent } from '../lib/format';
 import { useVisitor } from './VisitorContext';
 import { useToast } from '../components/Toast';
-import { EmptyState } from '../components/States';
+
 
 type Mode = 'auto' | 'qr' | 'manual' | 'route';
 
@@ -69,8 +71,8 @@ export function Locate() {
     <div>
       <div className="page-head">
         <div>
-          <h1>我在哪里</h1>
-          <p>{scene ? `${scene.name} · 会话 ${sessionId.slice(0, 8)}` : '选择场景后可定位'}</p>
+          <h1>探索景点</h1>
+          <p>{scene ? `${scene.name} · 查找当前位置，或直接选择下方景点` : '选择场景后可定位'}</p>
         </div>
       </div>
 
@@ -107,7 +109,7 @@ export function Locate() {
           {mode === 'manual' && (
             <div className="field">
               <label>选择解说点</label>
-              <select className="select" value={attractionId} onChange={(e) => setAttractionId(e.target.value)}>
+              <select aria-label="选择景点" className="select" value={attractionId} onChange={(e) => setAttractionId(e.target.value)}>
                 <option value="">请选择…</option>
                 {(attractions ?? []).map((item) => (
                   <option key={item.id} value={item.id}>
@@ -134,7 +136,7 @@ export function Locate() {
         <div>
           {result?.attraction ? (
             <div className="card" style={{ padding: 22, display: 'grid', gap: 12 }}>
-              <span className="chip">当前位置 · 置信度 {formatPercent(result.confidence)}</span>
+              <span className="chip">{mode === 'auto' ? '演示位置' : '当前位置'} · 置信度 {formatPercent(result.confidence)}</span>
               <h2 style={{ fontSize: 24 }}>{result.attraction.name}</h2>
               <p style={{ color: 'var(--muted)', fontSize: 14 }}>{result.message}</p>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -160,10 +162,14 @@ export function Locate() {
               <p style={{ color: 'var(--muted)', marginTop: 6 }}>{result.message || '试试扫码或手动选择解说点。'}</p>
             </div>
           ) : (
-            <EmptyState title="还没有定位结果" hint="选择定位方式并开始，结果会显示在这里。" />
+            <div className="locate-intro card">
+              <Icon name="pin" size={32}/><h2>我在哪里</h2>
+              <p>选择定位方式，查看身边的故事</p>
+            </div>
           )}
         </div>
       </div>
+      <Gallery items={attractions ?? []}/>
     </div>
   );
 }

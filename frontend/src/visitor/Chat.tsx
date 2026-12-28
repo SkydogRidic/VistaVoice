@@ -1,15 +1,16 @@
+import { resolveDigitalHumanKind } from '../avatar/registry';
+import { Icon, type IconName } from '../components/Art';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { publicApi } from '../api/endpoints';
 import { streamAsk } from '../api/sse';
 import type { AskDone, ChunkDetail, Citation, Hit } from '../api/types';
 import { DigitalHumanStage, type SpeakRequest } from '../avatar/DigitalHumanStage';
-import { resolveAvatarPreset } from '../avatar/presets';
 import type { AvatarState, Emotion } from '../avatar/types';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 import { useApi } from '../lib/hooks';
-import { emotionLabel, splitCitations } from '../lib/format';
+import { splitCitations } from '../lib/format';
 import { useVisitor } from './VisitorContext';
 
 interface ChatMsg {
@@ -71,6 +72,8 @@ export function Chat() {
 
   const [messages, setMessages] = useState<ChatMsg[]>(() => [{ id: msgSeq++, role: 'assistant', text: welcome }]);
   const [input, setInput] = useState('');
+  const [volume, setVolume] = useState(1);
+  const [alternate, setAlternate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stageState, setStageState] = useState<AvatarState>('idle');
   const [emotion, setEmotion] = useState<Emotion>('happy');
@@ -90,7 +93,6 @@ export function Chat() {
   const { data: attractions } = useApi(() => (scene ? publicApi.attractions(scene.id) : Promise.resolve([])), [scene?.id]);
 
   const abortRef = useRef<AbortController | null>(null);
-  const sentQueryRef = useRef(false);
   const lastQuestionRef = useRef('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const pendingSpeechMsgRef = useRef<number | null>(null);
@@ -103,7 +105,8 @@ export function Chat() {
   const speakSpeed = avatar?.speed && avatar.speed > 0 ? avatar.speed : 1;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const list = bottomRef.current?.parentElement;
+    if (list && messages.length > 1) list.scrollTop = list.scrollHeight;
   }, [messages]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -149,6 +152,7 @@ export function Chat() {
   const send = async (raw: string) => {
     const question = raw.trim();
     if (!question || !scene || !sessionId || busy) return;
+    setSpeakRequest(null);
     lastQuestionRef.current = question;
     pendingSpeechMsgRef.current = null;
     const assistantId = msgSeq++;
@@ -248,17 +252,20 @@ export function Chat() {
     }
     setStageState('idle');
     setBusy(false);
-    toast(`声音暂时不可用：${message}（已先显示文字）`, 'error');
+    toast('暂时无法播放语音，可以先看文字讲解。', 'error');
   };
 
   useEffect(() => {
     const preset = searchParams.get('q');
-    if (!preset || !scene || sentQueryRef.current) return;
-    sentQueryRef.current = true;
-    navigate('/visitor/chat', { replace: true });
-    void send(preset);
+    if (!preset || !scene || !sessionId) return;
+    // Wait for the session and let StrictMode cancel its first mount before sending.
+    const task = window.setTimeout(() => {
+      navigate('/visitor/chat', { replace: true });
+      void send(preset);
+    }, 0);
+    return () => window.clearTimeout(task);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, scene?.id]);
+  }, [searchParams, scene?.id, sessionId]);
 
   const lastAssistant = useMemo(() => [...messages].reverse().find((msg) => msg.role === 'assistant' && !msg.streaming), [messages]);
 
@@ -430,17 +437,25 @@ export function Chat() {
 
   if (!scene) return null;
 
-  const citations = lastAssistant?.citations ?? [];
-  const captionText = (() => {
-    const last = messages[messages.length - 1];
-    if (!last) return welcome;
-    if (last.role === 'assistant') {
-      if (last.streaming) return '正在思考中…';
-      if (last.rendering) return '正在渲染声音…';
-      return last.text || welcome;
-    }
-    return `关于「${last.text.slice(0, 24)}」，正在查找资料…`;
-  })();
+  const playing = stageState === 'speaking' || stageState === 'rendering';
+  const stop = () => {
+    const pending = pendingSpeechMsgRef.current;
+    if (pending !== null) patch(pending, { rendering: false });
+    pendingSpeechMsgRef.current = null;
+    setSpeakRequest(null);
+    setStageState('idle');
+    setBusy(false);
+  };
+  const bay = scene.id === 'nianhuawan';
+  const questions: [IconName, string][] = alternate ? [
+    ['ticket', '门票和开放时间是怎样的？'],
+    ['lotus', bay ? '五灯湖的夜景有什么特色？' : '灵山梵宫里有哪些看点？'],
+    ['pin', '哪里适合拍照打卡？'],
+  ] : [
+    ['mountain', bay ? '拈花湾有哪些必看景点？' : '灵山胜境有哪些必看景点？'],
+    ['route', '帮我规划一条半日游路线'],
+    ['clock', bay ? '晚上有哪些演出可以看？' : '九龙灌浴的表演时间是几点？'],
+  ];
   const stateChip = stageState === 'thinking'
     ? '检索中'
     : stageState === 'rendering'
@@ -450,12 +465,11 @@ export function Chat() {
         : '在线';
   const isPendingMessage = (msg: ChatMsg) =>
     msg.role === 'assistant' && Boolean(msg.streaming || msg.rendering);
-  const avatarPreset = resolveAvatarPreset(avatar?.appearance);
 
   return (
-    <div>
+    <div className="conversation">
       <div className="chat-grid">
-        <div>
+        <div className="portrait">
           <DigitalHumanStage
             scene={{
               areaId: scene.id,
@@ -472,37 +486,36 @@ export function Chat() {
             onSpeakEnd={() => setStageState('idle')}
             onSpeakStart={handleSpeakStart}
             onSpeakError={handleSpeakError}
-            caption={captionText}
+            volume={volume}
+            showState={false}
             className="stage-frame"
           />
-          <div className="card" style={{ padding: 16, marginTop: 14, display: 'grid', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <span className="chip">讲解人 · {avatar?.name ?? '—'}</span>
-              <span className="chip muted">情绪 · {emotionLabel(emotion)}</span>
-            </div>
-            <p style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-              {avatar ? `${avatarPreset.title} · ${avatarPreset.gender} · ${avatarPreset.style}` : '形象配置来自管理端数字人档案。'}
-              {avatar?.outfit ? ` · ${avatar.outfit}` : ''}
-            </p>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={triggerProactive} disabled={proactiveBusy}>
-              ✦ 主动讲解一处
-            </button>
+          <div className="voice-tools">
+            {playing ? <button onClick={stop}><Wave/>停止讲解</button> :
+              <button disabled={busy || !lastAssistant?.text} onClick={() => speakAgain(speakSpeed)}>
+                <Icon name="replay" size={18}/>{messages.length === 1 ? '听问候' : '再听一遍'}
+              </button>}
+            {resolveDigitalHumanKind() === 'live2d' && <label className="volume"><Icon name="sound" size={18}/>
+              <input aria-label="讲解音量" type="range" min="0" max="1" step="0.05" value={volume} onChange={e => setVolume(Number(e.target.value))}/>
+            </label>}
           </div>
         </div>
 
-        <section className="card chat-panel">
+        <section className="chat-panel" aria-label="导游对话">
           <div className="chat-panel-head">
-            <div>
-              <h2>与{avatar?.name ?? '讲解员'}对话</h2>
-              <p style={{ fontSize: 12, color: 'var(--muted)' }}>{scene.name} · 基于景区知识库</p>
-            </div>
-            <span className="chip">{stateChip}</span>
+            <h2>与{avatar?.name ?? '讲解员'}对话</h2>
+            <span className="availability stage-state" role="status">{stageState === 'idle' ? <i/> : <Wave/>}{stateChip}</span>
+            <button className="proactive" onClick={triggerProactive} disabled={proactiveBusy || busy || !!proactive}>
+              <Icon name="lotus" size={18}/>{proactiveBusy ? '准备中…' : '随便听听'}
+            </button>
           </div>
 
-          <div className="messages">
+          <div className="messages" role="log">
             {messages.map((msg) => (
               <div className={`msg ${msg.role}`} key={msg.id}>
-                <span className="msg-role">{msg.role === 'user' ? '你' : avatar?.name ?? '讲解员'}</span>
+                <span className="msg-role" aria-label={msg.role === 'user' ? '你' : avatar?.name ?? '讲解员'}>
+                  <Icon name={msg.role === 'user' ? 'user' : 'lotus'} size={22}/>
+                </span>
                 <div className={`bubble ${isPendingMessage(msg) ? 'streaming' : ''}`}>
                   {isPendingMessage(msg) ? (
                     msg.rendering ? '正在渲染声音…' : '正在思考中…'
@@ -529,7 +542,7 @@ export function Chat() {
                 </div>
                 {msg.role === 'assistant' && !isPendingMessage(msg) && msg.error ? <span style={{ fontSize: 12, color: 'var(--bad)' }}>{msg.error}</span> : null}
                 {msg.role === 'assistant' && !isPendingMessage(msg) && msg.speechError ? (
-                  <span style={{ fontSize: 12, color: 'var(--bad)' }}>声音未生成：{msg.speechError}（文字已显示）</span>
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>语音暂不可用，可稍后重播</span>
                 ) : null}
                 {msg.role === 'assistant' && !isPendingMessage(msg) && msg.disclaimer ? (
                   <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{msg.disclaimer}</span>
@@ -559,12 +572,12 @@ export function Chat() {
 
             {proactive ? (
               <div className="msg assistant">
-                <span className="msg-role">主动讲解</span>
+                <span className="msg-role"><Icon name="lotus"/></span>
                 <div className="bubble" style={{ borderColor: 'rgba(185,138,60,.4)', background: 'var(--gold-soft)' }}>
                   {proactive.name ? <b>{proactive.name}：</b> : null}
                   {proactive.content}
                   <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                    <button type="button" className="btn btn-sm btn-gold" onClick={() => respondProactive('accepted')}>
+                    <button type="button" className="btn btn-sm btn-gold" disabled={busy} onClick={() => respondProactive('accepted')}>
                       听听看
                     </button>
                     <button type="button" className="btn btn-sm btn-ghost" onClick={() => respondProactive('dismissed')}>
@@ -574,15 +587,23 @@ export function Chat() {
                 </div>
               </div>
             ) : null}
+            {messages.length === 1 && !proactive && (
+              <div className="suggestions">
+                <div><span>你可以这样问</span><button onClick={() => setAlternate(!alternate)}><Icon name="refresh" size={14}/>换一批</button></div>
+                {questions.map(([icon, question]) => <button key={question} disabled={busy} onClick={() => void send(question)}>
+                  <Icon name={icon} size={19}/><span>{question}</span><Icon name="go" size={16}/>
+                </button>)}
+              </div>
+            )}
             <div ref={bottomRef} />
           </div>
 
-          <div className="quickbar">
+          {messages.length > 1 && <div className="quickbar">
             <button type="button" disabled={busy || !lastAssistant} onClick={() => reaction('like')}>
-              👍 有帮助
+              有帮助
             </button>
             <button type="button" disabled={busy || !lastAssistant} onClick={() => reaction('dislike')}>
-              👎 不准确
+              不准确
             </button>
             <button
               type="button"
@@ -592,10 +613,10 @@ export function Chat() {
                 if (q) void send(`请换一种更简短的讲法回答：${q}`);
               }}
             >
-              ↻ 换一条
+              换一条
             </button>
-            <button type="button" disabled={busy || !lastAssistant?.text} onClick={() => speakAgain(speakSpeed * 0.75)}>
-              🐢 慢一点讲
+            <button type="button" disabled={busy || !lastAssistant?.text} onClick={() => speakAgain(Math.max(.8, speakSpeed * .8))}>
+              慢一点讲
             </button>
             <button
               type="button"
@@ -605,10 +626,10 @@ export function Chat() {
                 if (q) void send(`请用三句话以内概括回答：${q}`);
               }}
             >
-              ✂ 简洁点
+              简洁点
             </button>
             <button type="button" disabled={busy || !lastAssistant} onClick={() => setEmojiOpen((open) => !open)}>
-              ☺ 表情
+              表情
             </button>
             {emojiOpen && (
               <span style={{ display: 'inline-flex', gap: 4 }}>
@@ -628,33 +649,33 @@ export function Chat() {
                 ))}
               </span>
             )}
-          </div>
+          </div>}
 
           <div className="composer">
             <button type="button" className="mic-btn" onClick={openMic} aria-label="语音提问" disabled={busy}>
-              🎙
+              <Icon name="mic" size={23}/>
             </button>
             <textarea
               className="textarea"
               rows={1}
+              aria-label="输入问题"
               placeholder={`想问${avatar?.name ?? '讲解员'}什么？`}
               value={input}
               disabled={busy}
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey) {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   void send(input);
                 }
               }}
             />
-            <button type="button" className="btn btn-primary send-btn" disabled={busy || !input.trim()} onClick={() => void send(input)}>
-              发送
+            <button type="button" aria-label="发送" className="btn btn-primary send-btn" disabled={busy || !input.trim()} onClick={() => void send(input)}>
+              <Icon name="send" size={21}/>
             </button>
           </div>
           <div className="composer-hint">
-            <span>回答基于景区知识库，[1] 角标可查看原文。</span>
-            <span>{sessionId ? `会话 ${sessionId.slice(0, 8)}` : ''}</span>
+            AI 生成内容仅供参考，请以景区现场信息为准
           </div>
         </section>
       </div>
@@ -670,7 +691,7 @@ export function Chat() {
       <Modal
         open={micOpen}
         title="语音提问"
-        sub="按钮录音 → 本机 faster-whisper → 识别为可编辑文字后发送。录音不上传云端，最多 30 秒。"
+        sub="录音在本机识别，最长 30 秒。你可以在发送前修改文字。"
         onClose={closeMic}
         actions={
           <>
@@ -689,7 +710,7 @@ export function Chat() {
         }
       >
         <div className="field">
-          <label>录音</label>
+          <label>录音 {recording && <Wave/>}</label>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -722,4 +743,8 @@ export function Chat() {
       </Modal>
     </div>
   );
+}
+
+function Wave() {
+  return <span className="wave" aria-hidden="true"><i/><i/><i/><i/><i/></span>;
 }
