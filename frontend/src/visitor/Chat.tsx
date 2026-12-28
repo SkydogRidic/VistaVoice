@@ -30,6 +30,11 @@ interface ChatMsg {
   disclaimer?: string;
 }
 
+interface MicDevice {
+  deviceId: string;
+  label: string;
+}
+
 const QUICK_EMOJIS = ['😊', '😂', '😮', '😢', '💡'];
 
 const EMOJI_TO_EMOTION: Record<string, Emotion> = {
@@ -82,6 +87,17 @@ export function Chat() {
   const [chunkLoading, setChunkLoading] = useState(false);
   const [micOpen, setMicOpen] = useState(false);
   const [micText, setMicText] = useState('');
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
+  const [micPreviewUrl, setMicPreviewUrl] = useState('');
+  const [micDevices, setMicDevices] = useState<MicDevice[]>([]);
+  const [micDeviceId, setMicDeviceId] = useState(() => {
+    try {
+      return localStorage.getItem('xj.micDeviceId') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [micInUseLabel, setMicInUseLabel] = useState('');
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [micError, setMicError] = useState('');
@@ -102,7 +118,38 @@ export function Chat() {
   const recorderDiscardRef = useRef(false);
   const recorderTimerRef = useRef<number | null>(null);
   const recordStartRef = useRef(0);
+  const micPreviewRef = useRef<string | null>(null);
   const speakSpeed = avatar?.speed && avatar.speed > 0 ? avatar.speed : 1;
+
+  const refreshMicDevices = async () => {
+    try {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const inputs = all
+        .filter((device) => device.kind === 'audioinput' && device.deviceId
+          && device.deviceId !== 'default' && device.deviceId !== 'communications')
+        .map((device, index) => ({
+          deviceId: device.deviceId,
+          label: device.label || `麦克风 ${index + 1}`,
+        }));
+      setMicDevices(inputs);
+      if (inputs.length > 0) {
+        setMicDeviceId((current) => {
+          if (current && !inputs.some((device) => device.deviceId === current)) {
+            try {
+              localStorage.removeItem('xj.micDeviceId');
+            } catch {
+              /* localStorage may be unavailable */
+            }
+            return '';
+          }
+          return current;
+        });
+      }
+    } catch {
+      /* keep the last known device list */
+    }
+  };
 
   useEffect(() => {
     const list = bottomRef.current?.parentElement;
@@ -119,7 +166,20 @@ export function Chat() {
       /* ignore cleanup failure */
     }
     if (recorderTimerRef.current !== null) window.clearInterval(recorderTimerRef.current);
+    if (micPreviewRef.current) {
+      URL.revokeObjectURL(micPreviewRef.current);
+      micPreviewRef.current = null;
+    }
     recorderStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  useEffect(() => {
+    const media = navigator.mediaDevices;
+    if (!media?.addEventListener) return;
+    const onChange = () => { void refreshMicDevices(); };
+    media.addEventListener('devicechange', onChange);
+    return () => media.removeEventListener('devicechange', onChange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -334,6 +394,26 @@ export function Chat() {
   const releaseRecorderTracks = () => {
     recorderStreamRef.current?.getTracks().forEach((track) => track.stop());
     recorderStreamRef.current = null;
+    setMicStream(null);
+  };
+
+  const clearMicPreview = () => {
+    if (micPreviewRef.current) {
+      URL.revokeObjectURL(micPreviewRef.current);
+      micPreviewRef.current = null;
+    }
+    setMicPreviewUrl('');
+  };
+
+  const chooseMic = (deviceId: string) => {
+    setMicDeviceId(deviceId);
+    setMicInUseLabel('');
+    try {
+      if (deviceId) localStorage.setItem('xj.micDeviceId', deviceId);
+      else localStorage.removeItem('xj.micDeviceId');
+    } catch {
+      /* localStorage may be unavailable */
+    }
   };
 
   const stopRecording = (discard = false) => {
@@ -355,10 +435,14 @@ export function Chat() {
   };
 
   const openMic = () => {
+    clearMicPreview();
+    setMicStream(null);
+    setMicInUseLabel('');
     setMicOpen(true);
     setMicText('');
     setMicError('');
     setRecordElapsed(0);
+    void refreshMicDevices();
   };
 
   const closeMic = () => {
@@ -366,8 +450,12 @@ export function Chat() {
     else if (transcribing) setTranscribing(false);
     setRecording(false);
     clearRecorderTimer();
+    clearMicPreview();
+    setMicStream(null);
+    setMicInUseLabel('');
     setMicOpen(false);
     setMicError('');
+    setMicText('');
   };
 
   const startRecording = async () => {
@@ -378,9 +466,22 @@ export function Chat() {
     setMicError('');
     setMicText('');
     setRecordElapsed(0);
+    clearMicPreview();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audio: MediaTrackConstraints | true = micDeviceId
+        ? { deviceId: { exact: micDeviceId } }
+        : true;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio });
+      const liveTrack = stream.getAudioTracks().find((track) => track.readyState === 'live');
+      if (!liveTrack) {
+        stream.getTracks().forEach((track) => track.stop());
+        setMicError('没有拿到可用的麦克风音频轨道，请检查系统麦克风设置。');
+        return;
+      }
       recorderStreamRef.current = stream;
+      setMicStream(stream);
+      setMicInUseLabel(liveTrack.label || '');
+      void refreshMicDevices();
       const recorder = new MediaRecorder(stream);
       recorderRef.current = recorder;
       recorderChunksRef.current = [];
@@ -388,6 +489,13 @@ export function Chat() {
       recordStartRef.current = Date.now();
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) recorderChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        recorderDiscardRef.current = true;
+        clearRecorderTimer();
+        releaseRecorderTracks();
+        setRecording(false);
+        setMicError('录音过程中发生错误，请重新尝试；如果持续失败，请检查麦克风是否被其他程序占用。');
       };
       recorder.onstop = () => {
         clearRecorderTimer();
@@ -399,6 +507,10 @@ export function Chat() {
           setMicError('没有录到有效音频，请再试一次。');
           return;
         }
+        const previewUrl = URL.createObjectURL(blob);
+        if (micPreviewRef.current) URL.revokeObjectURL(micPreviewRef.current);
+        micPreviewRef.current = previewUrl;
+        setMicPreviewUrl(previewUrl);
         const mime = blob.type || recorder.mimeType || 'audio/webm';
         const ext = mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'm4a' : mime.includes('wav') ? 'wav' : 'webm';
         setTranscribing(true);
@@ -422,13 +534,15 @@ export function Chat() {
       releaseRecorderTracks();
       clearRecorderTimer();
       setRecording(false);
-      setMicError(err instanceof Error ? `无法使用麦克风：${err.message}` : '无法使用麦克风，请检查浏览器权限。');
+      setMicError(micStartError(err));
+      void refreshMicDevices();
     }
   };
 
   const sendMic = () => {
     const question = micText.trim();
     if (!question) return;
+    clearMicPreview();
     setMicOpen(false);
     setMicText('');
     setMicError('');
@@ -447,6 +561,10 @@ export function Chat() {
     setBusy(false);
   };
   const bay = scene.id === 'nianhuawan';
+  const selectedMicLabel = micDeviceId
+    ? micDevices.find((device) => device.deviceId === micDeviceId)?.label || '已选择的麦克风'
+    : '系统默认麦克风';
+  const activeMicLabel = micInUseLabel || selectedMicLabel;
   const questions: [IconName, string][] = alternate ? [
     ['ticket', '门票和开放时间是怎样的？'],
     ['lotus', bay ? '五灯湖的夜景有什么特色？' : '灵山梵宫里有哪些看点？'],
@@ -691,7 +809,7 @@ export function Chat() {
       <Modal
         open={micOpen}
         title="语音提问"
-        sub="录音在本机识别，最长 30 秒。你可以在发送前修改文字。"
+        sub="录音在本机识别，最长 30 秒。波形会实时显示麦克风音量；如果识别不准，可以先回放确认麦克风是否录到了声音。"
         onClose={closeMic}
         actions={
           <>
@@ -710,7 +828,41 @@ export function Chat() {
         }
       >
         <div className="field">
-          <label>录音 {recording && <Wave/>}</label>
+          <label>录音 {recording && <span className="voice-rec-dot" aria-hidden="true"/>}</label>
+          <div className="voice-device">
+            <label htmlFor="voice-mic-device">输入设备</label>
+            <select
+              id="voice-mic-device"
+              value={micDeviceId}
+              disabled={recording}
+              onChange={(event) => chooseMic(event.target.value)}
+            >
+              <option value="">系统默认麦克风</option>
+              {micDevices.map((device) => (
+                <option key={device.deviceId} value={device.deviceId}>
+                  {device.label}
+                  {isVirtualMicLabel(device.label) ? '（虚拟设备）' : isHeadsetMicLabel(device.label) ? '（蓝牙/耳机）' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="voice-device-note">
+            当前输入设备：{activeMicLabel}
+            {micDevices.length === 0 ? '（开始录音并允许麦克风权限后，会列出可选设备）' : ''}
+          </p>
+          {micMayBeSilent(activeMicLabel) ? (
+            <p className="voice-device-warning" role="status">
+              当前输入设备「{activeMicLabel}」可能是虚拟麦克风或蓝牙耳机，往往收不到声音。请在「输入设备」中改选实体麦克风（例如「麦克风阵列 (Realtek(R) Audio)」）后再录一次。
+            </p>
+          ) : null}
+          <div className={`voice-meter ${recording ? 'is-live' : ''}`}>
+            <VoiceLevelWave stream={micStream} active={recording} />
+          </div>
+          <p className="voice-meter-help">
+            {recording
+              ? '对着麦克风说话；波形会随音量跳动，一直平直说明麦克风没有收到声音。'
+              : '开始录音后，这里会实时显示麦克风音量波形。'}
+          </p>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -724,10 +876,18 @@ export function Chat() {
               {recording
                 ? `录音中 ${recordElapsed.toFixed(1)} 秒 / 30 秒`
                 : transcribing
-                  ? '本机模型正在转写，首次识别可能要等一会…'
-                  : '点击开始后请对着麦克风说话'}
+                  ? `已录到 ${recordElapsed.toFixed(1)} 秒音频，正在本机转写，首次识别可能要等一会…`
+                  : micText.trim()
+                    ? '识别完成，可在下方修改文字后发送；重新录音会覆盖当前结果。'
+                    : '点击开始后请对着麦克风说话'}
             </span>
           </div>
+          {micPreviewUrl ? (
+            <div className="voice-preview">
+              <span>录音回放（本次约 {recordElapsed.toFixed(1)} 秒）：先听一下，确认麦克风是否录到了声音。</span>
+              <audio controls src={micPreviewUrl} preload="metadata" aria-label="刚刚录下的音频回放"/>
+            </div>
+          ) : null}
           {micError ? <p role="alert" style={{ margin: '10px 0 0', color: 'var(--bad)', fontSize: 12.5 }}>{micError}</p> : null}
         </div>
         <div className="field">
@@ -742,6 +902,178 @@ export function Chat() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+function micStartError(err: unknown): string {
+  const name = typeof err === 'object' && err !== null && 'name' in err
+    ? String((err as { name?: unknown }).name ?? '')
+    : '';
+  switch (name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return '浏览器没有麦克风权限。请在 Edge 地址栏左侧的站点权限中允许麦克风，并确认 Windows「设置 → 隐私和安全性 → 麦克风 → 让桌面应用访问麦克风」已开启，然后重试。';
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+      return '没有找到可用的麦克风设备。请确认麦克风已连接，并在系统声音设置中启用。';
+    case 'NotReadableError':
+    case 'TrackStartError':
+      return '麦克风无法启动，可能被其他程序占用。请关闭占用麦克风的程序后重试。';
+    case 'OverconstrainedError':
+      return '麦克风不支持当前录音参数，请换一个输入设备后重试。';
+    case 'AbortError':
+      return '麦克风启动被中断，请重试。';
+    default: {
+      const message = err instanceof Error ? err.message : '';
+      return message ? `无法使用麦克风：${message}` : '无法使用麦克风，请检查浏览器权限。';
+    }
+  }
+}
+
+function isVirtualMicLabel(label: string): boolean {
+  return /(todesk|virtual|虚拟|立体声混音|stereo\s*mix|voicemeeter|vb-audio|cable input)/i.test(label);
+}
+
+function isHeadsetMicLabel(label: string): boolean {
+  return /(bluetooth|蓝牙|耳机|handsfree|hands-free)/i.test(label);
+}
+
+function micMayBeSilent(label: string): boolean {
+  return isVirtualMicLabel(label) || isHeadsetMicLabel(label);
+}
+
+function VoiceLevelWave({ stream, active }: { stream: MediaStream | null; active: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+
+    let audioContext: AudioContext | null = null;
+    let source: MediaStreamAudioSourceNode | null = null;
+    let analyser: AnalyserNode | null = null;
+    let samples: Uint8Array<ArrayBuffer> | null = null;
+    let frame = 0;
+    let closed = false;
+    let color = '#2f5d50';
+    try {
+      color = getComputedStyle(canvas).color || color;
+    } catch {
+      /* keep the fallback color */
+    }
+
+    const resize = () => {
+      const ratio = window.devicePixelRatio || 1;
+      const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+      const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+      return { width, height, ratio };
+    };
+
+    const drawBaseline = () => {
+      const { width, height, ratio } = resize();
+      context.clearRect(0, 0, width, height);
+      context.save();
+      context.strokeStyle = color;
+      context.globalAlpha = 0.25;
+      context.lineWidth = Math.max(1, ratio);
+      context.beginPath();
+      context.moveTo(0, height / 2);
+      context.lineTo(width, height / 2);
+      context.stroke();
+      context.restore();
+    };
+
+    if (!active || !stream) {
+      drawBaseline();
+      return;
+    }
+
+    const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtor) {
+      drawBaseline();
+      return;
+    }
+
+    try {
+      audioContext = new AudioCtor();
+      source = audioContext.createMediaStreamSource(stream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.65;
+      source.connect(analyser);
+      void audioContext.resume().catch(() => undefined);
+      samples = new Uint8Array(analyser.fftSize);
+    } catch {
+      drawBaseline();
+      if (audioContext) void audioContext.close().catch(() => undefined);
+      return;
+    }
+
+    const draw = () => {
+      if (closed || !analyser || !samples) return;
+      const { width, height, ratio } = resize();
+      context.clearRect(0, 0, width, height);
+      context.save();
+      context.strokeStyle = color;
+      context.globalAlpha = 0.22;
+      context.lineWidth = Math.max(1, ratio);
+      context.beginPath();
+      context.moveTo(0, height / 2);
+      context.lineTo(width, height / 2);
+      context.stroke();
+      context.globalAlpha = 1;
+      analyser.getByteTimeDomainData(samples);
+      const center = height / 2;
+      const amplitude = height * 0.44;
+      context.strokeStyle = color;
+      context.lineWidth = Math.max(1.4 * ratio, 2);
+      context.lineJoin = 'round';
+      context.lineCap = 'round';
+      context.beginPath();
+      for (let index = 0; index < samples.length; index += 1) {
+        const x = (index / (samples.length - 1)) * width;
+        const value = Math.max(-1, Math.min(1, ((samples[index] - 128) / 128) * 1.7));
+        const y = center + value * amplitude;
+        if (index === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      }
+      context.stroke();
+      context.restore();
+      frame = window.requestAnimationFrame(draw);
+    };
+
+    frame = window.requestAnimationFrame(draw);
+    return () => {
+      closed = true;
+      window.cancelAnimationFrame(frame);
+      try {
+        source?.disconnect();
+      } catch {
+        /* ignore cleanup failure */
+      }
+      try {
+        analyser?.disconnect();
+      } catch {
+        /* ignore cleanup failure */
+      }
+      if (audioContext) void audioContext.close().catch(() => undefined);
+    };
+  }, [active, stream]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="voice-wave-canvas"
+      data-active={active ? 'true' : 'false'}
+      role="img"
+      aria-label={active ? '麦克风实时音量波形' : '麦克风音量波形（尚未录音）'}
+    />
   );
 }
 
