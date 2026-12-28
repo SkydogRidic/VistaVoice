@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { Icon } from '../components/Art';
+import { apiBase } from '../api/http';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { publicApi } from '../api/endpoints';
 import type { Narration, ProgressResult, RoutePlan } from '../api/types';
 import { useVisitor } from './VisitorContext';
 import { useToast } from '../components/Toast';
-import { EmptyState, Loading } from '../components/States';
+import { EmptyState } from '../components/States';
 import { ROUTE_TAGS } from '../lib/format';
 
 const DURATIONS = [90, 120, 180, 300, 480];
@@ -29,6 +31,63 @@ export function RoutePlanPage() {
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
+
+  const player = useRef<HTMLDivElement>(null);
+  const [rendering, setRendering] = useState(false);
+  const resumeAt = useRef(0);
+  const cachedAudio = useRef<Blob | null>(null);
+  const text = station?.text;
+  useEffect(() => {
+    resumeAt.current = 0;
+    cachedAudio.current = null;
+  }, [chosen?.id, station?.index, text]);
+
+  useEffect(() => {
+    if (!playing || !text || !scene) return;
+    const controller = new AbortController();
+    const audio = new Audio();
+    let url = '';
+    setRendering(true);
+    async function play() {
+      try {
+        if (!cachedAudio.current) {
+          const res = await fetch(apiBase() + '/api/public/voice/audio', {
+            method: 'POST', signal: controller.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ area_id: scene?.id, text }),
+          });
+          if (!res.ok) throw new Error();
+          const blob = await res.blob();
+          if (controller.signal.aborted) return;
+          cachedAudio.current = blob;
+        }
+        url = URL.createObjectURL(cachedAudio.current);
+        audio.src = url;
+        audio.currentTime = resumeAt.current;
+        audio.onended = () => {
+          resumeAt.current = 0;
+          setPlaying(false);
+          setStarted(false);
+        };
+        await audio.play();
+      } catch {
+        if (!controller.signal.aborted) {
+          setPlaying(false);
+          toast('本次语音播放失败，可阅读下方讲解词。', 'error');
+        }
+      } finally {
+        if (!controller.signal.aborted) setRendering(false);
+      }
+    }
+    void play();
+    return () => {
+      controller.abort();
+      audio.onended = null;
+      if (!audio.ended) resumeAt.current = audio.currentTime;
+      audio.pause();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [playing, text, scene?.id, station?.index, toast]);
 
   const toggleInterest = (tag: string) => {
     setInterests((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]));
@@ -56,7 +115,8 @@ export function RoutePlanPage() {
     setBusy(true);
     try {
       const res = await publicApi.selectRoute(route.id);
-      setChosen(res.route);
+      setChosen(res);
+      setStation(null);
       setPlaying(false);
       setStarted(false);
       try {
@@ -65,7 +125,8 @@ export function RoutePlanPage() {
       } catch {
         setStation(null);
       }
-      toast(`已选择「${res.route.title}」`);
+      requestAnimationFrame(() => player.current?.scrollIntoView({ block: 'start' }));
+      toast(`已选择「${res.title}」`);
     } catch (err) {
       toast(err instanceof Error ? err.message : '选择路线失败', 'error');
     } finally {
@@ -79,15 +140,19 @@ export function RoutePlanPage() {
       prev ? { ...prev, current_index: res.current_index, narration_state: res.state, status: res.status } : prev,
     );
     setPlaying(res.play);
+    setStarted(res.state !== 'finished');
   };
 
   const progress = async (action: string, index?: number) => {
-    if (!chosen) return;
+    if (!chosen || busy) return;
+    setBusy(true);
     try {
       const res = await publicApi.progress(chosen.id, action, index);
       applyProgress(res);
     } catch (err) {
       toast(err instanceof Error ? err.message : '讲解控制失败', 'error');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -96,8 +161,11 @@ export function RoutePlanPage() {
       progress('pause');
       return;
     }
-    progress(started ? 'resume' : 'start');
-    setStarted(true);
+    if (chosen?.status === 'completed') {
+      void progress('start', 0);
+    } else {
+      void progress(started ? 'resume' : 'start');
+    }
   };
 
   if (!scene) return null;
@@ -110,7 +178,7 @@ export function RoutePlanPage() {
       <div className="page-head">
         <div>
           <h1>路线规划</h1>
-          <p>{scene.name} · 告诉讲解员你有多少时间，会推荐讲得完、看得好的路线。</p>
+          <p>{scene.name} · 按游览时间和兴趣，挑选适合你的行程。</p>
         </div>
       </div>
 
@@ -118,7 +186,7 @@ export function RoutePlanPage() {
         <div className="card form-card">
           <div className="field">
             <label>游览时长</label>
-            <select className="select" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+            <select aria-label="游览时长" className="select" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
               {DURATIONS.map((item) => (
                 <option key={item} value={item}>
                   {item} 分钟
@@ -147,16 +215,21 @@ export function RoutePlanPage() {
                 </label>
               ))}
             </div>
-            <span className="field-hint">可多选，0 个也可以。</span>
+            <span className="field-hint">可多选，也可以不选。</span>
           </div>
           <button type="button" className="btn btn-primary" disabled={busy} onClick={recommend}>
             {busy ? '正在规划…' : '生成推荐路线'}
           </button>
         </div>
 
-        <div style={{ display: 'grid', gap: 14 }}>
+        <div className="route-cards">
           {routes === null ? (
-            <EmptyState title="还没有推荐结果" hint="设置偏好后点击「生成推荐路线」。" />
+            <div className="card route-intro">
+              <Icon name="route" size={40}/>
+              <h2>{scene.name} · {duration} 分钟</h2>
+              <p>{[PACE_LABELS[pace], ...interests].join(' · ')}</p>
+              <small>生成路线后，可以查看沿途景点和每站的建议停留时间</small>
+            </div>
           ) : routes.length === 0 ? (
             <EmptyState title="没有匹配的路线" hint="放宽时长或减少兴趣偏好再试试。" />
           ) : (
@@ -180,10 +253,16 @@ export function RoutePlanPage() {
                     {chosen?.id === route.id ? '已选择' : '选择这条'}
                   </button>
                 </header>
+                <div className="route-diagram">
+                  <ol aria-label="游览顺序">{route.stops.map(stop => (
+                    <li key={stop.order}><b>{stop.order + 1}</b><span>{stop.name}</span></li>
+                  ))}</ol>
+                  <small>行程示意 · 不代表实际方位和距离</small>
+                </div>
                 <div className="stops">
                   {route.stops.map((stop) => (
-                    <div className={`stop ${chosen?.id === route.id && stop.order === currentIndex + 1 ? 'current' : ''}`} key={`${route.id}-${stop.order}`}>
-                      <div className="stop-index">{stop.order}</div>
+                    <div className={`stop ${chosen?.id === route.id && stop.order === currentIndex ? 'current' : ''}`} key={`${route.id}-${stop.order}`}>
+                      <div className="stop-index">{stop.order + 1}</div>
                       <div>
                         <h4>{stop.name}</h4>
                         <p>{stop.reason || stop.narration_focus}</p>
@@ -199,12 +278,13 @@ export function RoutePlanPage() {
       </div>
 
       {chosen && (
-        <div className="card" style={{ marginTop: 20, padding: 20, display: 'grid', gap: 14 }}>
-          <div className="page-head" style={{ marginBottom: 0 }}>
+        <div ref={player} className="card" style={{ marginTop: 20, padding: 20, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
+          <div className="page-head" style={{ marginBottom: 0, overflowWrap: "anywhere" }}>
             <div>
               <h2 style={{ fontSize: 18 }}>讲解播放器 · {chosen.title}</h2>
+              <details><summary>查看路线 ID</summary><p>{chosen.id}</p></details>
               <p style={{ marginTop: 4 }}>
-                {chosen.status === 'finished' ? '已结束' : playing ? '讲解中' : '已暂停'} · 第 {currentIndex + 1} 站 / 共 {chosen.stops.length} 站
+                {chosen.status === 'completed' ? '已结束' : playing ? (rendering ? '正在准备声音' : '讲解中') : started ? '已暂停' : '等待开始'} · 第 {currentIndex + 1} 站 / 共 {chosen.stops.length} 站
               </p>
             </div>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate(`/visitor/chat?q=${encodeURIComponent(`请帮我介绍「${chosen.title}」路线上的讲解重点。`)}`)}>
@@ -212,21 +292,21 @@ export function RoutePlanPage() {
             </button>
           </div>
 
-          <div className="player">
-            <button type="button" className="btn btn-sm btn-primary" onClick={togglePlay}>
+          <div className="player" aria-busy={busy}>
+            <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={togglePlay}>
               {playing ? '⏸ 暂停' : started ? '▶ 继续' : '▶ 开始讲解'}
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => progress('prev')}>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => progress('prev')}>
               ⏮ 上一站
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => progress('next')}>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => progress('next')}>
               ⏭ 下一站
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => progress('skip')}>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => progress('skip')}>
               ≫ 跳过
             </button>
             <span className="now">{currentStop?.name ?? '等待开始'}</span>
-            <button type="button" className="btn btn-sm btn-danger" onClick={() => progress('finish')}>
+            <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => progress('finish')}>
               ■ 结束
             </button>
           </div>
@@ -236,22 +316,22 @@ export function RoutePlanPage() {
               <p style={{ fontSize: 13, color: 'var(--pine-dk)', fontWeight: 700, marginBottom: 4 }}>{currentStop.name}</p>
               <p style={{ fontSize: 14.5 }}>{currentStop.text}</p>
               {currentStop.citations?.length ? (
-                <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>引用 {currentStop.citations.length} 条知识块</p>
+                <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>参考了 {currentStop.citations.length} 条景区资料</p>
               ) : null}
             </div>
           ) : (
-            <Loading label="正在取讲解词…" />
+            <p>{busy ? '正在取讲解词…' : '当前站点暂无讲解词，可以切换站点或重新选择路线。'}</p>
           )}
 
           <div className="stops">
             {chosen.stops.map((stop, index) => (
               <div className={`stop ${index === currentIndex ? 'current' : ''}`} key={`player-${stop.order}`}>
-                <div className="stop-index">{stop.order}</div>
+                <div className="stop-index">{stop.order + 1}</div>
                 <div>
                   <h4>{stop.name}</h4>
                   <p>{stop.narration_focus}</p>
                 </div>
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => progress('goto', index)}>
+                <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => progress('goto', index)}>
                   去这站
                 </button>
               </div>

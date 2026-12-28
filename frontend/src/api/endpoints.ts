@@ -63,7 +63,7 @@ export const publicApi = {
     pace?: string;
     start_attraction_id?: string;
   }) => api<RecommendResult>('/api/public/routes/recommend', { method: 'POST', body }),
-  selectRoute: (routeId: string) => api<{ route: RoutePlan }>(`/api/public/routes/${routeId}/select`, { method: 'POST' }),
+  selectRoute: (routeId: string) => api<RoutePlan>(`/api/public/routes/${routeId}/select`, { method: 'POST' }),
   narration: (routeId: string) => api<Narration>(`/api/public/routes/${routeId}/narration`),
   routeState: (routeId: string) => api<RoutePlan>(`/api/public/routes/${routeId}/state`),
   progress: (routeId: string, action: string, index?: number) =>
