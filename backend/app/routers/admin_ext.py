@@ -129,7 +129,7 @@ def login(body: LoginIn):
 @router.post("/refresh")
 def refresh(body: RefreshIn):
     identity = verify_token(body.refresh_token, kind="refresh")
-    if not identity:
+    if not identity or identity.get("scope") != "admin":
         raise HTTPException(status_code=401, detail="刷新令牌无效或已过期")
     with session() as conn:
         user = accounts.get_user(conn, identity["username"])

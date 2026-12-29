@@ -2,15 +2,22 @@
 # 相对路径均相对 backend/ 目录解析。
 
 app:
-  host: "127.0.0.1"
+  host: "0.0.0.0"                     # 局域网可达；本机开发也监听 0.0.0.0，用 VV_HOST 覆盖
   port: 8765
   secret: "xj-dev-secret-change-me"   # 管理端 token 签名密钥，上线前务必修改
   admin_user: "admin"                 # 首次启动写入 admin_user（PBKDF2 哈希，不存明文）
   admin_password: "admin"
   db_path: "data/xiaojuan.db"
+  # 正式数据库：postgresql://user:pass@host:5432/dbname；留空则回退 db_path 的 SQLite。
+  # 生产环境务必用 VV_DATABASE_URL 注入，不要把口令写进仓库。
+  database_url: ""
   upload_dir: "data/uploads"
+  runtime_dir: "data"                 # runtime_settings.json 所在目录
+  public_base_url: ""                 # 如 https://voice.example.com；留空时客户端用相对路径/APP内地址
+  cors_origins: ["*"]                 # 反向代理时改为具体前端来源，逗号分隔；VV_CORS_ORIGINS 可覆盖
   token_hours: 2                      # 访问令牌有效期（SRS 3.1.4 建议 2 小时）
   refresh_token_hours: 168            # 刷新令牌有效期（SRS 建议 7 天）
+  guest_refresh_token_hours: 168      # 游客刷新令牌有效期（首版 7 天）
 
 # ---------- 向量化（可插拔） ----------
 embedding:
@@ -91,8 +98,13 @@ skills:
 # 留空 model_path 时查找 backend/models/faster-whisper-large-v3；也可设 XJ_ASR_MODEL_PATH。
 asr:
   enabled: true
+  max_duration_sec: 30      # 服务端时长上限（PyAV 先探测；客户端同时限制 30 秒）
   model_path: ""
   device: "cpu"
   compute_type: "int8"
   cpu_threads: 4
   language: "zh"
+
+# ---------- 未登录游客每日文字试聊额度（管理后台可覆盖） ----------
+trial:
+  daily_limit: 3

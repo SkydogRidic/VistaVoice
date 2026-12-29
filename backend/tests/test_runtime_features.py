@@ -23,6 +23,13 @@ def _login(client: TestClient) -> dict:
     return {"Authorization": "Bearer " + response.json()["access_token"]}
 
 
+def _guest_headers(client: TestClient) -> dict:
+    response = client.post("/api/auth/guest/register", json={
+        "username": "guest_" + uuid.uuid4().hex[:10], "password": "guestpass123"})
+    assert response.status_code == 201, response.text
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
 @pytest.fixture
 def restore_runtime_settings():
     """每个用例结束恢复临时 runtime_settings.json，避免模型设置污染后续用例。"""
@@ -303,7 +310,7 @@ def test_public_voice_audio_uses_active_voice_and_returns_audio(monkeypatch):
             return b"ID3fake-audio", "audio/mpeg"
 
         monkeypatch.setattr(voice, "synthesize", fake_synth)
-        audio = client.post("/api/public/voice/audio", json={
+        audio = client.post("/api/public/voice/audio", headers=_guest_headers(client), json={
             "area_id": area_id, "text": "你好，我是小娟。", "speed": 1.1,
         })
         assert audio.status_code == 200, audio.text
@@ -318,7 +325,7 @@ def test_asr_endpoint_returns_local_transcript_without_network(monkeypatch):
         "text": "灵山大佛有多高", "language": "zh", "duration_sec": 1.2, "took_ms": 34,
     })
     with TestClient(app) as client:
-        result = client.post("/api/public/asr/transcribe",
+        result = client.post("/api/public/asr/transcribe", headers=_guest_headers(client),
                              files={"file": ("speech.webm", b"fake-webm", "audio/webm")})
         assert result.status_code == 200, result.text
         assert result.json()["text"] == "灵山大佛有多高"
@@ -359,6 +366,6 @@ def test_local_open_source_voice_can_be_created_switched_and_used(monkeypatch):
         assert public["voice_id"] == local["id"]
         assert public["voice"]["provider"] == "local_f5"
         # 本地声线走轻量 TTS worker，不调用豆包 HTTP
-        audio = client.post("/api/public/voice/audio", json={
+        audio = client.post("/api/public/voice/audio", headers=_guest_headers(client), json={
             "area_id": area_id, "text": "你好，我是小娟。"})
         assert audio.status_code == 200 and audio.content == b"RIFFfake"

@@ -33,6 +33,13 @@ def _headers(client: TestClient) -> dict:
     return {"Authorization": "Bearer " + _login(client)}
 
 
+def _guest_headers(client: TestClient) -> dict:
+    response = client.post("/api/auth/guest/register", json={
+        "username": "guest_" + uuid.uuid4().hex[:10], "password": "guestpass123"})
+    assert response.status_code == 201, response.text
+    return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+
 def _seed_area(area_id: str = "pytest_route") -> str:
     with session() as conn:
         conn.execute("DELETE FROM scenic_area WHERE id=?", (area_id,))
@@ -143,7 +150,7 @@ def test_avatar_config_crud_and_public_active():
         public = client.get(f"/api/public/areas/{area_id}/avatar").json()
         assert public["name"] == "测试音色" and public["voice_id"] == "voice_test"
 
-        preview = client.post("/api/public/voice/preview", json={
+        preview = client.post("/api/public/voice/preview", headers=_guest_headers(client), json={
             "area_id": area_id, "text": "试听一句"}).json()
         assert preview["voice_id"] == "voice_test" and preview["speed"] == 1.2
 

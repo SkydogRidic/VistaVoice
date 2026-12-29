@@ -195,7 +195,7 @@ def list_voices(conn: sqlite3.Connection) -> list[dict]:
     found = conn.execute(
         """SELECT * FROM voice_profile
            WHERE status != 'archived'
-           ORDER BY (status = 'ready') DESC, created_at DESC, rowid DESC""").fetchall()
+           ORDER BY (status = 'ready') DESC, created_at DESC, id DESC""").fetchall()
     return [_voice_payload(item) for item in found]
 
 

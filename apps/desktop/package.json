@@ -1,0 +1,15 @@
+{
+  "name": "vistavoice-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "VistaVoice Windows 管理端壳（Tauri，复用 frontend 管理后台）",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:debug": "tauri build --debug",
+    "build:web": "npm --prefix ../../frontend run build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

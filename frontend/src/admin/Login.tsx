@@ -68,6 +68,7 @@ export function Login() {
         </button>
         <div className="login-hint">
           <Link to="/">← 返回入口</Link>
+          <Link to="/settings/server">服务器设置</Link>
           <Link to="/visitor/welcome">前往游客端 →</Link>
         </div>
       </form>

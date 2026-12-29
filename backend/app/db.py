@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
-"""SQLite 连接与初始化。
+"""数据库连接与初始化（PostgreSQL 为主，SQLite 保留给本地回归/旧数据）。
 
 每张表都定义在 schema.sql 里，方便直接作为课程交付的建表 SQL。
 schema.sql 定稿之后新增的列不回写建表语句，由 migrate() 增量补齐：
 老库启动时自动升级，新库建表后立即补齐，两条路径得到同一套结构。
+
+生产/联调使用 `app.database_url`（默认由 `app.db_path` 派生的 SQLite URL）；
+配置为 `postgresql://...` 时走 psycopg 兼容层，schema 由 Alembic 管理。
 """
 from __future__ import annotations
 
@@ -12,6 +15,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from app.config import get_config
 
@@ -44,14 +48,51 @@ LEGACY_VERSION = "legacy-v0"
 _LEGACY_STRATEGY = {"structured": "s2_table", "long_doc": "s1_structure"}
 
 
-def connect(path: str | None = None) -> sqlite3.Connection:
-    db_path = path or get_config().app.db_path
+def database_url() -> str:
+    """当前数据库 URL：优先 app.database_url，否则由 app.db_path 派生 SQLite URL。"""
+    cfg = get_config()
+    configured = str(getattr(cfg.app, "database_url", "") or "").strip()
+    if configured:
+        return configured
+    db_path = Path(cfg.app.db_path)
+    return "sqlite:///" + db_path.as_posix()
+
+
+def is_postgres(url: str | None = None) -> bool:
+    value = (url or database_url()).lower()
+    return value.startswith("postgres://") or value.startswith("postgresql://") \
+        or value.startswith("postgresql+psycopg://")
+
+
+def _pg_dsn(url: str) -> str:
+    # SQLAlchemy 风格的方言后缀转成 psycopg 能识别的 URL
+    return url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+def _sqlite_path_from_url(url: str) -> str | None:
+    prefix = "sqlite:///"
+    if not url.lower().startswith(prefix):
+        return None
+    return url[len(prefix):]
+
+
+def _connect_sqlite(db_path: str) -> sqlite3.Connection:
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     conn = sqlite3.connect(db_path, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
     return conn
+
+
+def connect(path: str | None = None):
+    if path:
+        return _connect_sqlite(path)
+    url = database_url()
+    if is_postgres(url):
+        from app.pg_compat import connect as pg_connect
+        return pg_connect(_pg_dsn(url))
+    return _connect_sqlite(_sqlite_path_from_url(url) or get_config().app.db_path)
 
 
 def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
@@ -101,6 +142,14 @@ def migrate(conn: sqlite3.Connection) -> dict:
                                          （只在补上版本列的那一次执行）
       reembedded_chunks                 按“标题 + 正文”重新算了多少个过期向量
     """
+    # PostgreSQL schema 由 Alembic 管理；旧 SQLite 升级函数在 PG 连接上不做事。
+    try:
+        from app.pg_compat import PgConnection
+        if isinstance(conn, PgConnection):
+            return {"added_columns": [], "added_indexes": [], "backfilled_chunks": 0,
+                    "backfilled_docs": 0, "reembedded_chunks": 0}
+    except Exception:  # noqa: BLE001
+        pass
     # 延迟导入：docs 依赖向量层，迁移是 db 里唯一需要它的地方
     from app.services.docs import reembed_chunks
 
@@ -141,22 +190,58 @@ def migrate(conn: sqlite3.Connection) -> dict:
     return report
 
 
-def init_db(path: str | None = None) -> str:
-    """建表（幂等）、升级到当前结构，并补齐账号与场景的默认数据。"""
-    db_path = path or get_config().app.db_path
+def _init_sqlite(db_path: str) -> str:
     conn = connect(db_path)
     try:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         migrate(conn)
         # 延迟导入，避免模块循环（accounts / persona 只依赖配置与传入的连接）
         from app.services.accounts import ensure_admin
+        from app.services.catalog import map_legacy_materials
         from app.services.persona import ensure_area_defaults
         ensure_admin(conn)
         ensure_area_defaults(conn)
+        map_legacy_materials(conn)
         conn.commit()
     finally:
         conn.close()
     return db_path
+
+
+def _alembic_config(url: str):
+    from alembic.config import Config as AlembicConfig
+    base = Path(__file__).resolve().parent.parent
+    cfg = AlembicConfig(str(base / "alembic.ini"))
+    cfg.set_main_option("script_location", str(base / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", _pg_dsn(url).replace("%", "%%"))
+    cfg.attributes["database_url"] = _pg_dsn(url)
+    return cfg
+
+
+def upgrade_schema(url: str | None = None) -> None:
+    """执行 Alembic upgrade head（PostgreSQL）。"""
+    from alembic import command
+    url = url or database_url()
+    command.upgrade(_alembic_config(url), "head")
+
+
+def init_db(path: str | None = None) -> str:
+    """建表/升级到当前结构，并补齐账号、景区默认数据。"""
+    configured_url = str(getattr(get_config().app, "database_url", "") or "").strip()
+    url = database_url()
+    if path is None and is_postgres(url):
+        upgrade_schema(url)
+        with session() as conn:
+            from app.services.accounts import ensure_admin
+            from app.services.catalog import map_legacy_materials
+            from app.services.persona import ensure_area_defaults
+            ensure_admin(conn)
+            ensure_area_defaults(conn)
+            map_legacy_materials(conn)
+        return _pg_dsn(url)
+    db_path = path or (_sqlite_path_from_url(url) if configured_url else None) \
+        or get_config().app.db_path
+    return _init_sqlite(db_path)
 
 
 @contextmanager
@@ -173,10 +258,10 @@ def session(path: str | None = None):
         conn.close()
 
 
-def rows(conn: sqlite3.Connection, sql: str, params=()) -> list[dict]:
+def rows(conn: Any, sql: str, params=()) -> list[dict]:
     return [dict(row) for row in conn.execute(sql, params).fetchall()]
 
 
-def row(conn: sqlite3.Connection, sql: str, params=()) -> dict | None:
+def row(conn: Any, sql: str, params=()) -> dict | None:
     found = conn.execute(sql, params).fetchone()
     return dict(found) if found else None

@@ -200,7 +200,8 @@ def test_init_db_on_current_schema_is_a_no_op():
         report = migrate(conn)
     assert report == {"added_columns": [], "added_indexes": [], "backfilled_chunks": 0,
                       "backfilled_docs": 0, "reembedded_chunks": 0}
-    assert init_db() == get_config().app.db_path
+    initialized = init_db()
+    assert initialized == get_config().app.db_path or initialized.lower().startswith("postgresql")
 
 
 # ---------------- 落库：来源与向量文本 ----------------

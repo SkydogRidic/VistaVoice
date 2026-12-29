@@ -32,7 +32,7 @@ Browser (React + TypeScript + Vite)
   └─ admin console: /admin/*
           │  REST + SSE
           ▼
-FastAPI backend (backend/app/) ───── SQLite (backend/data/xiaojuan.db)
+FastAPI backend (backend/app/) ───── PostgreSQL (production, Alembic) / SQLite (local regression, backend/data/xiaojuan.db)
   ├─ retrieval + RAG + chat orchestration
   ├─ LLM provider (any OpenAI-compatible API; DeepSeek by default)
   ├─ F5-TTS worker (native Windows .venv-f5, CUDA or CPU, http://127.0.0.1:8770)
@@ -210,7 +210,72 @@ Stop the demo with `stop-demo.bat` or:
 powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
 ```
 
-For manual development start `uvicorn app.main:app --host 127.0.0.1 --port 8765` from `backend/`, `npm run dev` from `frontend/`, and, if wanted, `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start` from `backend/` (or set `voice.local_autostart` to `true`).
+For manual development start `uvicorn app.main:app --host 0.0.0.0 --port 8765` from `backend/`, `npm run dev` from `frontend/`, and, if wanted, `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start` from `backend/` (or set `voice.local_autostart` to `true`).
+
+### Local test launcher (visitor + admin, no TTS worker by default)
+
+For quick testing of the current visitor site and admin console on this PC:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-local-test.ps1
+# or double-click start-local-test.bat
+```
+
+It starts the API on `8765` and the Vite dev server on `5174`, waits for both to become ready,
+prints local/LAN URLs (interface names included), and opens the entry page. It reuses
+`backend/data/xiaojuan.db` or whatever PostgreSQL/configuration your existing `backend/.env`
+and `VV_*` environment select. The F5-TTS worker is optional: add `-WithTts`. Stop with
+`.\start-local-test.bat -Stop` or `powershell -ExecutionPolicy Bypass -File .\start-local-test.ps1 -Stop`.
+Logs are in `.runtime-temp\local-test-*.log`.
+
+## Phase 1: PostgreSQL, remote shells, guest accounts and trial quota
+
+Phase 1 (roadmap items 1–6) is documented in [docs/phase1/](./docs/phase1/):
+
+- **[contracts.md](./docs/phase1/contracts.md)** — frozen OpenAPI contract, auth scopes, error format, audio limits and the runtime server-address rule. Machine-readable: [openapi.json](./docs/phase1/openapi.json); generated TypeScript types: `frontend/src/api/schema.d.ts`.
+- **[data-model.md](./docs/phase1/data-model.md)** — PostgreSQL entities/constraints, guest accounts, trial quota and legacy material mapping.
+- **[postgres.md](./docs/phase1/postgres.md)** — local Docker PostgreSQL, Alembic schema management, SQLite → PostgreSQL migration (dry-run, repeatable import, row/sample checks, backup and rollback).
+- **[app-shells.md](./docs/phase1/app-shells.md)** — Capacitor Android visitor shell and Tauri 2 Windows admin shell.
+- **[acceptance.md](./docs/phase1/acceptance.md)** — repeatable phase acceptance checklist.
+
+Quick PostgreSQL start from a fresh checkout:
+
+```powershell
+# 1) PostgreSQL 16 (Docker Desktop required; or use your own PostgreSQL instance)
+powershell -ExecutionPolicy Bypass -File .\deploy\dev\postgres-compose.ps1
+
+# 2) Configure and migrate (create backend/.env from backend/.env.example)
+cd backend
+$env:VV_DATABASE_URL = "postgresql://vistavoice:vistavoice@127.0.0.1:5432/vistavoice"
+..\.venv\Scripts\python.exe -m pip install -r requirements.txt
+..\.venv\Scripts\python.exe scripts\migrate_sqlite_to_pg.py --dry-run
+..\.venv\Scripts\python.exe scripts\migrate_sqlite_to_pg.py
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8765
+```
+
+`GET /health` reports `database: "postgresql"`. `VV_HOST`, `VV_PORT`, `VV_JWT_SECRET`,
+`VV_PUBLIC_BASE_URL`, `VV_CORS_ORIGINS`, `VV_UPLOAD_DIR` and `VV_TRIAL_DAILY_LIMIT`
+override `config.yaml` without code changes. Without `VV_DATABASE_URL` the server keeps
+using SQLite for local regression.
+
+Guest accounts live under `/api/auth/guest/*` (register/login/refresh/logout/me) and are
+isolated from admin tokens. Anonymous text Q&A is limited per device + IP + local day
+(default 3, configurable at **Admin → System → Trial quota**); logged-in guests are not
+limited. Voice input/synthesis requires a guest login. The old web visitor flow remains
+available. The React UI gains a **Server settings** screen (health check + persistent
+address in `localStorage`), a visitor login/register dialog, remaining-quota display, and
+admin guest-account management.
+
+APP shells reuse `frontend/`:
+
+```powershell
+cd apps\mobile  ; npm install ; npm run sync:android   # then build android debug APK
+cd ..\desktop   ; npm install ; npm run dev           # Tauri admin shell
+```
+
+No server or database is embedded in either shell. A phone must be on the same LAN and
+enter the server's `http://<LAN-IP>:8765` in **Server settings**. Debug builds allow
+cleartext HTTP; release builds should use HTTPS (phase 4).
 
 ## Digital human avatars
 

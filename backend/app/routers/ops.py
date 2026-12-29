@@ -307,3 +307,22 @@ def patch_skill(name: str, body: SkillPatch, _: dict = Depends(require_role("adm
             return skills.set_enabled(conn, name, body.enabled)
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+# ---------------- 管理端音频转写（声音库自动识别参考文本用） ----------------
+
+@router.post("/asr/transcribe")
+async def admin_transcribe_audio(
+    file: UploadFile = File(...),
+    _: dict = Depends(require_role("operator")),
+):
+    """与游客端共用本机识别实现，但要求管理端令牌，不把管理员当游客。"""
+    if not asr.status()["enabled"]:
+        raise HTTPException(status_code=503, detail="本机语音识别未启用")
+    data = await file.read(20 * 1024 * 1024 + 1)
+    try:
+        return asr.transcribe(data, file.filename or "speech.webm")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None

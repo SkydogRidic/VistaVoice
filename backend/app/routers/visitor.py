@@ -6,11 +6,12 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.db import session
+from app.security import require_visitor
 from app.services import emotion as emotion_service
 from app.services import persona, proactive, routing, voice as voice_service
 from app.services.chat import SESSION_ID
@@ -290,7 +291,7 @@ def area_avatar(area_id: str):
 
 
 @router.post("/voice/preview")
-def voice_preview(body: VoicePreviewIn):
+def voice_preview(body: VoicePreviewIn, _: dict = Depends(require_visitor)):
     """试听预览不在这里合成音频：返回音色参数与文本，由前端 TTS/播放器落地。"""
     with session() as conn:
         _check_area(conn, body.area_id)
@@ -305,7 +306,7 @@ def voice_preview(body: VoicePreviewIn):
 
 
 @router.post("/voice/audio")
-def voice_audio(body: VoiceAudioIn):
+def voice_audio(body: VoiceAudioIn, _: dict = Depends(require_visitor)):
     """按当前启用形象绑定的声线合成音频（本机 F5-TTS 或豆包复刻）。
 
     Live2D 舞台通过这个公开入口获取音频并驱动口型。未绑定可用声线时返回明确错误，

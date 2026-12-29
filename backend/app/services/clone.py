@@ -189,7 +189,7 @@ def list_tasks(conn: sqlite3.Connection, status: str | None = None,
     if status:
         clause, params = "WHERE status=?", [status]
     found = conn.execute(
-        f"SELECT * FROM clone_task {clause} ORDER BY created_at DESC, rowid DESC LIMIT ?",
+        f"SELECT * FROM clone_task {clause} ORDER BY created_at DESC, id DESC LIMIT ?",
         params + [max(1, min(limit, 200))]).fetchall()
     return [_payload(item) for item in found]
 

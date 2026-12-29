@@ -228,7 +228,7 @@ export function Voices() {
     setLocalTranscribing(true);
     setLocalTranscribeError('');
     try {
-      const result = await publicApi.transcribe(file, file.name);
+      const result = await adminApi.transcribe(file, file.name);
       if (token !== localTranscribeSeq.current) return;
       setLocalForm((prev) => ({ ...prev, reference_text: result.text || '' }));
       if (announce) toast(result.text ? '已重新识别参考文字，请核对' : '没有识别到文字，可手动填写');

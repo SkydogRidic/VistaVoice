@@ -105,6 +105,11 @@ def transcribe(data: bytes, filename: str = "speech.webm") -> dict:
         raise ValueError("录音为空")
     if len(data) > 20 * 1024 * 1024:
         raise ValueError("录音超过 20MB 上限")
+    limit = float(_cfg("max_duration_sec", 30) or 0)
+    if limit > 0:
+        duration = _probe_duration(data)
+        if duration is not None and duration > limit + 0.5:
+            raise ValueError(f"录音超过 {int(limit)} 秒上限")
     model = _get_model()
     language = str(_cfg("language", "zh") or "zh").split("-")[0]
     started = time.perf_counter()
@@ -124,3 +129,19 @@ def transcribe(data: bytes, filename: str = "speech.webm") -> dict:
         "duration_sec": round(float(getattr(info, "duration", 0) or 0), 2),
         "took_ms": int((time.perf_counter() - started) * 1000),
     }
+
+
+def _probe_duration(data: bytes) -> float | None:
+    """用 PyAV 探测音频时长（不依赖扩展名）；探测不了时返回 None，交给转写阶段报错。"""
+    try:
+        import av
+
+        with av.open(io.BytesIO(data)) as container:
+            if container.duration is not None:
+                return float(container.duration) / 1_000_000.0
+            for stream in container.streams.audio:
+                if stream.duration is not None and stream.time_base is not None:
+                    return float(stream.duration * stream.time_base)
+    except Exception:  # noqa: BLE001 无法探测时保持兼容
+        return None
+    return None

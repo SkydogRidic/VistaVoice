@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VistaVoice</string>
+    <string name="title_activity_main">VistaVoice</string>
+    <string name="package_name">com.vistavoice.guide</string>
+    <string name="custom_url_scheme">com.vistavoice.guide</string>
+</resources>

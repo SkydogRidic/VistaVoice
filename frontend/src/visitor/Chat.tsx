@@ -2,7 +2,8 @@ import { resolveDigitalHumanKind } from '../avatar/registry';
 import { Icon, type IconName } from '../components/Art';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { publicApi } from '../api/endpoints';
+import { publicApi, type TrialQuota } from '../api/endpoints';
+import { ApiError } from '../api/http';
 import { streamAsk } from '../api/sse';
 import type { AskDone, ChunkDetail, Citation, Hit } from '../api/types';
 import { DigitalHumanStage, type SpeakRequest } from '../avatar/DigitalHumanStage';
@@ -12,6 +13,8 @@ import { useToast } from '../components/Toast';
 import { useApi } from '../lib/hooks';
 import { splitCitations } from '../lib/format';
 import { useVisitor } from './VisitorContext';
+import { useVisitorAuth } from '../auth/VisitorAuthContext';
+import { VisitorAuthDialog } from './VisitorAuthDialog';
 
 interface ChatMsg {
   id: number;
@@ -68,6 +71,7 @@ function mapEmotion(emotion?: string): Emotion {
 
 export function Chat() {
   const { scene, sessionId } = useVisitor();
+  const { user } = useVisitorAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
@@ -105,8 +109,12 @@ export function Chat() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [proactive, setProactive] = useState<{ id: number; content: string; name: string } | null>(null);
   const [proactiveBusy, setProactiveBusy] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [quotaVersion, setQuotaVersion] = useState(0);
 
   const { data: attractions } = useApi(() => (scene ? publicApi.attractions(scene.id) : Promise.resolve([])), [scene?.id]);
+  const quotaState = useApi(() => publicApi.trialQuota(), [user?.id, quotaVersion]);
+  const quota: TrialQuota | null = quotaState.data;
 
   const abortRef = useRef<AbortController | null>(null);
   const lastQuestionRef = useRef('');
@@ -252,7 +260,7 @@ export function Chat() {
             patch(assistantId, (msg) => ({ text: msg.text + text }));
           },
           onDone: (done: AskDone) => {
-            const willSpeak = Boolean(done.answer);
+            const willSpeak = Boolean(done.answer) && Boolean(user);
             patch(assistantId, {
               text: done.answer || '（未生成回答）',
               streaming: false,
@@ -286,9 +294,14 @@ export function Chat() {
       }
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;
+      if (err instanceof ApiError && err.status === 429) {
+        setQuotaVersion((version) => version + 1);
+        setAuthOpen(true);
+      }
       fail(err instanceof Error ? err.message : '问答服务暂时不可用');
     } finally {
       abortRef.current = null;
+      setQuotaVersion((version) => version + 1);
     }
   };
 
@@ -341,6 +354,11 @@ export function Chat() {
 
   const speakAgain = (speed: number) => {
     if (!lastAssistant?.text) return;
+    if (!user) {
+      setAuthOpen(true);
+      toast('登录后才能播放讲解语音', 'info');
+      return;
+    }
     pendingSpeechMsgRef.current = null;
     setStageState('rendering');
     setBusy(true);
@@ -435,6 +453,11 @@ export function Chat() {
   };
 
   const openMic = () => {
+    if (!user) {
+      setAuthOpen(true);
+      toast('登录后才能使用语音提问', 'info');
+      return;
+    }
     clearMicPreview();
     setMicStream(null);
     setMicInUseLabel('');
@@ -793,10 +816,22 @@ export function Chat() {
             </button>
           </div>
           <div className="composer-hint">
+            {!user && quota?.limited ? (
+              <span>
+                今日匿名试聊剩余 {quota.remaining}/{quota.limit} 条
+                {quota.requires_login ? (
+                  <> · <button type="button" className="btn btn-sm btn-primary"
+                    onClick={() => setAuthOpen(true)}>登录后继续</button></>
+                ) : null}
+                {' '}·{' '}
+              </span>
+            ) : null}
             AI 生成内容仅供参考，请以景区现场信息为准
           </div>
         </section>
       </div>
+
+      <VisitorAuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
 
       <Modal open={!!activeChunk || chunkLoading} title={activeChunk?.title || '知识块原文'} sub={activeChunk ? `${activeChunk.doc_name ?? ''} · 知识块 #${activeChunk.id}` : '正在加载…'} onClose={() => setActiveChunk(null)} wide>
         {chunkLoading ? (
@@ -912,7 +947,7 @@ function micStartError(err: unknown): string {
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return '浏览器没有麦克风权限。请在 Edge 地址栏左侧的站点权限中允许麦克风，并确认 Windows「设置 → 隐私和安全性 → 麦克风 → 让桌面应用访问麦克风」已开启，然后重试。';
+      return '没有获得麦克风权限。请在系统应用权限中允许 VistaVoice 使用麦克风（桌面浏览器请检查站点权限），然后重试。';
     case 'NotFoundError':
     case 'DevicesNotFoundError':
       return '没有找到可用的麦克风设备。请确认麦克风已连接，并在系统声音设置中启用。';

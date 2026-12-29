@@ -12,6 +12,13 @@ sys.path.insert(0, str(ROOT))
 
 _TMP = Path(os.environ.get("XJ_TEST_TMP") or tempfile.mkdtemp(prefix="xj_test_"))
 _TMP.mkdir(parents=True, exist_ok=True)
+os.environ["VV_DISABLE_DOTENV"] = "1"
+_PG_TEST_URL = os.environ.get("VV_TEST_PG_URL") or ""
+for _name in ("VV_DATABASE_URL", "XJ_DATABASE_URL", "VV_TRIAL_DAILY_LIMIT", "XJ_TRIAL_DAILY_LIMIT"):
+    os.environ.pop(_name, None)
+if _PG_TEST_URL:
+    # 全程跑 PostgreSQL 回归：VV_TEST_PG_URL 必须指向可清空的测试数据库！
+    os.environ["VV_DATABASE_URL"] = _PG_TEST_URL
 os.environ["XJ_CONFIG"] = str(_TMP / "config.yaml")
 (_TMP / "config.yaml").write_text(f"""
 app:
@@ -45,6 +52,8 @@ skills:
   default_enabled: ["guide-persona"]
 seed:
   package_dir: ""
+trial:
+  daily_limit: 100000
 """, encoding="utf-8")
 
 import pytest  # noqa: E402
@@ -67,5 +76,11 @@ def _database():
     from app.config import get_config
     get_config.cache_clear()
     from app.db import init_db
+    if _PG_TEST_URL:
+        import psycopg
+        url = _PG_TEST_URL.replace("postgresql+psycopg://", "postgresql://", 1)
+        with psycopg.connect(url, autocommit=True) as conn:
+            conn.execute("DROP SCHEMA IF EXISTS public CASCADE")
+            conn.execute("CREATE SCHEMA public")
     init_db()
     yield

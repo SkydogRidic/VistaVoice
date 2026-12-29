@@ -376,3 +376,101 @@ CREATE INDEX IF NOT EXISTS idx_report_time        ON report_snapshot(area_id, cr
 CREATE INDEX IF NOT EXISTS idx_audit_actor_time   ON audit_log(actor, created_at);
 CREATE INDEX IF NOT EXISTS idx_audit_action_time  ON audit_log(action, created_at);
 CREATE INDEX IF NOT EXISTS idx_voice_status       ON voice_profile(status);
+
+-- ============================================================
+-- 第一阶段：游客账号、试聊额度、系统设置（PostgreSQL schema 由 Alembic 管理）
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS guest_user (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    username        TEXT NOT NULL,
+    username_norm   TEXT NOT NULL UNIQUE,
+    email           TEXT,
+    email_norm      TEXT UNIQUE,
+    password_hash   TEXT NOT NULL,
+    salt            TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'active',
+    token_version   INTEGER NOT NULL DEFAULT 0,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until    TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    last_login_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_guest_user_status ON guest_user(status);
+CREATE INDEX IF NOT EXISTS idx_guest_user_created ON guest_user(created_at);
+
+CREATE TABLE IF NOT EXISTS guest_refresh_token (
+    jti         TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES guest_user(id) ON DELETE CASCADE,
+    expires_at  TEXT NOT NULL,
+    revoked_at  TEXT,
+    replaced_by TEXT,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_guest_refresh_user ON guest_refresh_token(user_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS trial_usage (
+    device_id  TEXT NOT NULL,
+    ip         TEXT NOT NULL,
+    day        TEXT NOT NULL,
+    used       INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (device_id, ip, day)
+);
+CREATE INDEX IF NOT EXISTS idx_trial_day ON trial_usage(day);
+
+CREATE TABLE IF NOT EXISTS system_setting (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL DEFAULT '',
+    updated_by TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+-- 第一阶段冻结的数据模型：素材目录（第二阶段开放管理 API，第一阶段完成迁移与种子）
+CREATE TABLE IF NOT EXISTS avatar_catalog (
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    description  TEXT NOT NULL DEFAULT '',
+    gender       TEXT NOT NULL DEFAULT '',
+    style        TEXT NOT NULL DEFAULT '',
+    model_url    TEXT NOT NULL DEFAULT '',
+    preview_url  TEXT NOT NULL DEFAULT '',
+    enabled      INTEGER NOT NULL DEFAULT 1,
+    sort_order   INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at   TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS persona (
+    id            TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    description   TEXT NOT NULL DEFAULT '',
+    system_prompt TEXT NOT NULL DEFAULT '',
+    tags          TEXT NOT NULL DEFAULT '',
+    enabled       INTEGER NOT NULL DEFAULT 1,
+    is_preset     INTEGER NOT NULL DEFAULT 0,
+    sort_order    INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS area_material (
+    area_id     TEXT NOT NULL REFERENCES scenic_area(id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL,
+    material_id TEXT NOT NULL,
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (area_id, kind, material_id)
+);
+CREATE INDEX IF NOT EXISTS idx_area_material_kind ON area_material(area_id, kind, enabled);
+
+CREATE TABLE IF NOT EXISTS area_default_guide (
+    area_id    TEXT PRIMARY KEY REFERENCES scenic_area(id) ON DELETE CASCADE,
+    avatar_id  TEXT NOT NULL,
+    voice_id   TEXT NOT NULL,
+    persona_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
