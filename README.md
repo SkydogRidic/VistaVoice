@@ -1,8 +1,8 @@
-# X-Juan — AI Scenic-Area Guide with a Digital Human
+# VistaVoice — AI Scenic-Area Guide with a Digital Human
 
 English | [简体中文](README.zh-CN.md)
 
-X-Juan is a locally runnable reference project for a scenic-area knowledge-base assistant with a Live2D digital-human guide. It combines multi-scenic-area retrieval-augmented generation (RAG), streaming multi-turn chat, route planning, voice input, local text-to-speech and optional cloud services in one FastAPI + React application.
+VistaVoice is a locally runnable reference project for a scenic-area knowledge-base assistant with a Live2D digital-human guide. It combines multi-scenic-area retrieval-augmented generation (RAG), streaming multi-turn chat, route planning, voice input, local text-to-speech and optional cloud services in one FastAPI + React application.
 
 > **Platform:** Windows 10/11 + WSL2 (Ubuntu) + an NVIDIA GPU. The startup scripts and local TTS path are written and tested for this setup.
 
@@ -144,7 +144,7 @@ python3.13 -m venv --system-site-packages /root/f5-venv
 /root/f5-venv/bin/python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu130
 
 # Then install the inference-only F5 dependencies.
-/root/f5-venv/bin/python -m pip install -r /mnt/c/path/to/X-Juan/backend/requirements-f5-wsl.txt --no-deps
+/root/f5-venv/bin/python -m pip install -r /mnt/c/path/to/VistaVoice/backend/requirements-f5-wsl.txt --no-deps
 ```
 
 Check the environment with:
@@ -297,7 +297,7 @@ This repository follows the usual open-source rule: **commit templates, not secr
 
 ## License and third-party notices
 
-The project source code is released under the **MIT License**; see [LICENSE](LICENSE). Copyright (c) 2026 X-Juan contributors.
+The project source code is released under the **MIT License**; see [LICENSE](LICENSE). Copyright (c) 2026 VistaVoice contributors.
 
 This license does **not** override the terms of third-party components, model weights or data:
 

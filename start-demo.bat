@@ -2,7 +2,7 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 chcp 65001 >nul
-title X-Juan AI Guide - Start
+title VistaVoice AI Guide - Start
 echo Starting the demo environment...
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0start-demo.ps1" %*
 set "RC=%ERRORLEVEL%"

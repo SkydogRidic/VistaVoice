@@ -1,4 +1,4 @@
-﻿# 景区智搜 · 一键启动演示环境
+﻿# VistaVoice · 一键启动演示环境
 # 用法：  powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 #         powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -NoBrowser
 # 停止：  powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
@@ -155,7 +155,7 @@ $F = "http://127.0.0.1:$FRONTEND_PORT"
 $B = "http://127.0.0.1:$BACKEND_PORT"
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor DarkGray
-Write-Host '  景区智搜 · 演示环境已就绪' -ForegroundColor White
+Write-Host '  VistaVoice · 演示环境已就绪' -ForegroundColor White
 Write-Host '============================================================' -ForegroundColor DarkGray
 Write-Host ("  入口选择页      {0}/" -f $F) -ForegroundColor Green
 Write-Host ("  游客端 欢迎页   {0}/visitor/welcome" -f $F) -ForegroundColor Green

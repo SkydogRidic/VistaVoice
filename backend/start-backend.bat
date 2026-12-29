@@ -1,7 +1,7 @@
 @echo off
 chcp 936 >nul
 setlocal EnableExtensions
-title 景区智搜后台启动器
+title VistaVoice 后台启动器
 cd /d "%~dp0"
 
 set "HOST=127.0.0.1"
@@ -31,7 +31,7 @@ if defined SHOWHELP (
 )
 
 echo ============================================================
-echo   景区智搜 · 数据库大作业后台
+echo   VistaVoice · 数据库大作业后台
 echo   目录: %CD%
 echo ============================================================
 echo.

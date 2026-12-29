@@ -1,9 +1,9 @@
 {
-  "name": "xj-frontend",
+  "name": "vistavoice-frontend",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "景区智搜前端：游客 H5 + 管理后台 + 运营大屏（数字人接入预留）",
+  "description": "VistaVoice 前端：游客 H5 + 管理后台 + 运营大屏（数字人接入预留）",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

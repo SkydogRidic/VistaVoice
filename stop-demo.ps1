@@ -1,4 +1,4 @@
-﻿# 景区智搜 · 停止演示环境
+﻿# VistaVoice · 停止演示环境
 # 只停止 start-demo.ps1 启动的进程；你手动起的服务不会被误杀。
 
 $ErrorActionPreference = 'Continue'

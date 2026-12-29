@@ -1,5 +1,5 @@
 -- ============================================================
--- 景区智搜 · 数据底座（SQLite 版）
+-- VistaVoice · 数据底座（SQLite 版）
 -- 11 张核心表对应设计方案附B：scenic_area / attraction / performance /
 -- knowledge_doc / knowledge_chunk / tourist / visit_record /
 -- qa_log / qa_log_chunk / feedback / api_key

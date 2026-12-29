@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""景区智搜后台入口。
+"""VistaVoice 后台入口。
 
     uvicorn app.main:app --reload --port 8765
     接口文档：http://127.0.0.1:8765/docs
@@ -47,7 +47,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="景区智搜 · 后台 API",
+    title="VistaVoice · 后台 API",
     description=(
         "景区知识 RAG 数据库与数字人导览后端：问答 / 检索 / 路线 / 讲解 / 情绪 / 报告 / 大屏。\n\n"
         "接口同时支持 `/api/...` 与 `/api/v1/...` 两种路径（SRS 3.1.4 版本化要求）。"
@@ -125,7 +125,7 @@ app.include_router(visitor.router)
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "景区智搜后台", "embedding": embedding_info(), "llm": llm_info()}
+    return {"ok": True, "service": "VistaVoice 后台", "embedding": embedding_info(), "llm": llm_info()}
 
 
 @app.get("/")

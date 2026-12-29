@@ -1,8 +1,8 @@
-# X-Juan — 景区 AI 数字人导游
+# VistaVoice — 景区 AI 数字人导游
 
 [English](README.md) | 简体中文
 
-X-Juan 是一个可本机运行的参考项目：把景区知识库问答、RAG、多轮流式对话、路线规划、语音输入、本机语音合成和 Live2D 数字人讲解整合在一套 FastAPI + React 应用里。
+VistaVoice 是一个可本机运行的参考项目：把景区知识库问答、RAG、多轮流式对话、路线规划、语音输入、本机语音合成和 Live2D 数字人讲解整合在一套 FastAPI + React 应用里。
 
 > **支持平台：** Windows 10/11 + WSL2（Ubuntu）+ NVIDIA GPU。启动脚本和本机 TTS 路线按这套环境编写并实测。
 
@@ -144,7 +144,7 @@ python3.13 -m venv --system-site-packages /root/f5-venv
 /root/f5-venv/bin/python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu130
 
 # 再装 F5 推理所需依赖。
-/root/f5-venv/bin/python -m pip install -r /mnt/c/path/to/X-Juan/backend/requirements-f5-wsl.txt --no-deps
+/root/f5-venv/bin/python -m pip install -r /mnt/c/path/to/VistaVoice/backend/requirements-f5-wsl.txt --no-deps
 ```
 
 自检：
@@ -297,7 +297,7 @@ cd backend
 
 ## 许可证与第三方声明
 
-项目源代码使用 **MIT License**，见 [LICENSE](LICENSE)。Copyright (c) 2026 X-Juan contributors。
+项目源代码使用 **MIT License**，见 [LICENSE](LICENSE)。Copyright (c) 2026 VistaVoice contributors。
 
 该许可证不覆盖第三方组件、模型权重或数据：
 
