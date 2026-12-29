@@ -75,10 +75,11 @@ voice:
   base_url: "https://openspeech.bytedance.com"
   # 开源后备：本机 F5-TTS v1 Base worker（默认 http://127.0.0.1:8770）
   local_url: "http://127.0.0.1:8770"
-  # 由 start-demo.ps1 通过 WSL 启动（受限 Python 子进程不总能调用 WSL）；
-  # 若你手动用 uvicorn 启动，请同时运行 backend/scripts/local_tts_wsl.sh start。
+  # 默认由 start-demo.ps1 用项目根目录的 .venv-f5 启动 worker；
+  # 设为 true 时改由主后端生命周期自动启停（手动启动后端时无需另开 worker）。
   local_autostart: false
-  wsl_distro: "Ubuntu"
+  # worker 使用的 Python；留空 = 根目录 .venv-f5，也可设 XJ_LOCAL_TTS_PYTHON。
+  python: ""
 
 # ---------- 文本技能包（SKILL.md，只注入说明，不执行代码） ----------
 skills:
@@ -87,8 +88,7 @@ skills:
   default_enabled: ["guide-persona"]   # 没有 skill_setting 记录时的默认启停；管理后台可覆盖
 
 # ---------- 按钮录音提问：本机 faster-whisper（音频不出本机） ----------
-# 留空 model_path 时依次查找 backend/models/faster-whisper-large-v3 和本机 WSL 的
-# \wsl.localhost\Ubuntu\root\Model\faster-whisper-large-v3；也可设 XJ_ASR_MODEL_PATH。
+# 留空 model_path 时查找 backend/models/faster-whisper-large-v3；也可设 XJ_ASR_MODEL_PATH。
 asr:
   enabled: true
   model_path: ""

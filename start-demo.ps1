@@ -61,7 +61,7 @@ Write-Ok "后端目录 $backendDir"
 Write-Ok "前端目录 $frontendDir"
 Write-Ok "Python $python"
 
-$state = @{ startedByUs = @(); backendPid = $null; frontendPid = $null; localTtsPid = $null }
+$state = @{ startedByUs = @(); backendPid = $null; frontendPid = $null }
 
 # ---------- 1. 后端 ----------
 Write-Step "1/4 后端 API（:$BACKEND_PORT）"
@@ -95,40 +95,41 @@ if (-not $SkipPreflight) {
     } finally { Pop-Location }
 }
 
-# ---------- 1.5 本机开源声音引擎（WSL: F5-TTS v1 Base） ----------
+# ---------- 1.5 本机开源声音引擎（F5-TTS v1 Base，Windows 原生进程） ----------
 Write-Step "1.5/4 本机开源声音引擎（:$TTS_PORT）"
-if (Test-Listening $TTS_PORT) {
-    Write-Warn2 "端口 $TTS_PORT 已在监听，复用现有本机声音引擎"
-} else {
-    try {
-        $ttsDrive = $backendDir.Substring(0, 1).ToLower()
-        $ttsRest = $backendDir.Substring(2) -replace '\\', '/'
-        $ttsBackendWsl = "/mnt/$ttsDrive$ttsRest"
-        $ttsScriptWsl = "$ttsBackendWsl/scripts/local_tts_wsl.sh"
-        # 让 wsl.exe 进程在前台托管 worker：WSL 空闲时不会把这个有 GPU 的进程回收掉。
-        $ttsProc = Start-Process -FilePath 'wsl.exe' `
-            -ArgumentList @('-d', 'Ubuntu', '--', 'bash', $ttsScriptWsl, 'run') `
-            -WindowStyle Hidden -PassThru
-        $state.localTtsPid = $ttsProc.Id
-        $state.startedByUs += 'localtts'
-        Write-Host "   已启动本机声音引擎（wsl 进程 $($ttsProc.Id)）"
-        Write-Host '   等待 F5-TTS 加载 ' -NoNewline
-        $deadline = (Get-Date).AddSeconds(120)
-        $ttsReady = $false
-        while ((Get-Date) -lt $deadline) {
-            try {
-                $health = Invoke-RestMethod -Uri "http://127.0.0.1:$TTS_PORT/health" -TimeoutSec 2
-                if ($health.loaded) { $ttsReady = $true; break }
-            } catch { }
-            Start-Sleep -Milliseconds 800
-            Write-Host '.' -NoNewline
+Push-Location $backendDir
+try {
+    if (Test-Listening $TTS_PORT) {
+        Write-Warn2 "端口 $TTS_PORT 已在监听，复用现有本机声音引擎"
+    } else {
+        # 启停逻辑统一在 local_tts_launcher：用根目录 .venv-f5 启动独立 worker 进程。
+        & $python -m app.services.local_tts_launcher start
+        $ttsStartCode = $LASTEXITCODE
+        if ($ttsStartCode -ne 0) {
+            Write-Warn2 '本机开源声音引擎未启动；按 README「本机 F5-TTS worker（Windows 原生）」配置 .venv-f5'
+        } else {
+            Write-Host '   等待 F5-TTS 加载 ' -NoNewline
+            $deadline = (Get-Date).AddSeconds(180)
+            $ttsReady = $false
+            while ((Get-Date) -lt $deadline) {
+                try {
+                    $health = Invoke-RestMethod -Uri "http://127.0.0.1:$TTS_PORT/health" -TimeoutSec 2
+                    if ($health.loaded) { $ttsReady = $true; break }
+                } catch { }
+                Start-Sleep -Milliseconds 800
+                Write-Host '.' -NoNewline
+            }
+            Write-Host ''
+            if ($ttsReady) {
+                Write-Ok '本机开源声音引擎已就绪'
+            } else {
+                Write-Warn2 '本机开源声音引擎暂时没加载好；稍后到后台「声音库」刷新状态'
+                Write-Host '   查看日志：backend\data\local-tts\worker.log' -ForegroundColor DarkGray
+            }
         }
-        Write-Host ''
-        if ($ttsReady) { Write-Ok '本机开源声音引擎已就绪' }
-        else { Write-Warn2 '本机开源声音引擎暂时没加载好；稍后到后台「声音库」刷新状态' }
-    } catch {
-        Write-Warn2 "启动本机声音引擎失败：$($_.Exception.Message)"
     }
+} finally {
+    Pop-Location
 }
 
 # ---------- 2. 前端 ----------

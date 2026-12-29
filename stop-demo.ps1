@@ -17,7 +17,6 @@ foreach ($item in $started) {
     $pidValue = $null
     if ($item -eq 'backend') { $pidValue = $state.backendPid }
     elseif ($item -eq 'frontend') { $pidValue = $state.frontendPid }
-    elseif ($item -eq 'localtts') { $pidValue = $state.localTtsPid }
     if (-not $pidValue) { continue }
     $proc = Get-Process -Id $pidValue -ErrorAction SilentlyContinue
     if (-not $proc) {
@@ -43,13 +42,23 @@ function Stop-StrayProjectService([int]$Port, [string]$Pattern, [string]$Label) 
 Stop-StrayProjectService 8765 '*uvicorn*app.main:app*' 'backend'
 Stop-StrayProjectService 5174 "*$root\frontend*" 'frontend'
 
-# 后端被强制结束时不会执行 lifespan 的 finally，这里按 WSL worker 自己的 pidfile 收尾。
-try {
-    & wsl.exe -d Ubuntu -- bash -lc 'if [ -f /tmp/xj-local-tts.pid ]; then kill $(cat /tmp/xj-local-tts.pid) 2>/dev/null; rm -f /tmp/xj-local-tts.pid; fi' 2>$null | Out-Null
-    Write-Host '   已检查并停止本机开源声音引擎' -ForegroundColor DarkGray
-} catch {
-    Write-Host '   本机开源声音引擎未在运行' -ForegroundColor DarkGray
+# 后端被强制结束时不会执行 lifespan 的 finally，这里按本机 worker 的 pidfile 收尾。
+$venvPython = Join-Path $root '.venv\Scripts\python.exe'
+if (Test-Path $venvPython) {
+    Push-Location (Join-Path $root 'backend')
+    try {
+        & $venvPython -m app.services.local_tts_launcher stop
+    } catch {
+        Write-Host '   本机开源声音引擎未在运行' -ForegroundColor DarkGray
+    } finally {
+        Pop-Location
+    }
+} else {
+    Write-Host '   未找到后端虚拟环境，跳过本机开源声音引擎收尾' -ForegroundColor DarkGray
 }
+
+# pidfile 丢失或 worker 不是由 launcher 启动时，再按端口 + 命令行兜底。
+Stop-StrayProjectService 8770 '*local_tts_server.py*' 'localtts'
 
 Remove-Item $stateFile -Force -ErrorAction SilentlyContinue
 Write-Host '演示环境已停止。' -ForegroundColor Green
