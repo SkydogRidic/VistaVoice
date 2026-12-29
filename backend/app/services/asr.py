@@ -2,8 +2,7 @@
 """本机 faster-whisper 录音转写。
 
 模型懒加载；找不到模型/依赖时给出可读状态，问答和数字人仍正常。默认先查配置与
-环境变量，再查 backend/models/faster-whisper-large-v3 和本机 WSL 已有模型路径。
-音频只在进程内解码，不上传云端。
+环境变量，再查 backend/models/faster-whisper-large-v3。音频只在进程内解码，不上传云端。
 """
 from __future__ import annotations
 
@@ -24,7 +23,6 @@ _load_error = ""
 
 _DEFAULT_CANDIDATES = (
     BASE_DIR / "models" / "faster-whisper-large-v3",
-    Path(r"\\wsl.localhost\Ubuntu\root\Model\faster-whisper-large-v3"),
 )
 
 

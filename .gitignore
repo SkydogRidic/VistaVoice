@@ -1,5 +1,6 @@
 # Local environment and scratch files
 .venv/
+.venv-f5/
 .runtime-temp/
 .tmp/
 .demo-state.json

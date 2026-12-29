@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""本机开源声音克隆 worker：F5-TTS v1 Base。
+"""本机开源声音克隆 worker：F5-TTS v1 Base（Windows 原生进程）。
 
 前一代 OpenVoice V2 会损失较多目标音色细节；本 worker 改用 F5-TTS 的
-参考音频 + 参考文本零样本克隆，在 WSL CUDA 上运行。它只被主后端通过
-HTTP 调用（默认 127.0.0.1:8770），不使用任何商业 TTS 接口。
+参考音频 + 参考文本零样本克隆，在独立的 .venv-f5 环境里用 CUDA 或 CPU
+运行。它只被主后端通过 HTTP 调用（默认 127.0.0.1:8770），不使用任何商业 TTS 接口。
 
 请求必须带三个声线相关的字段：
     speaker_wav     参考 WAV（建议 3–15 秒单人清晰人声）
@@ -40,16 +40,8 @@ def log(message: str) -> None:
     print(f"[local-f5] {message}", flush=True)
 
 
-def _to_wsl_path(value: str) -> str:
-    raw = str(value or "")
-    match = re.match(r"^([A-Za-z]):[\\/](.*)$", raw)
-    if match:
-        return "/mnt/" + match.group(1).lower() + "/" + match.group(2).replace("\\", "/")
-    return raw
-
-
 def _install_f5_audio_compat() -> None:
-    """WSL 没装 torchcodec；F5 的推理只读取 WAV，soundfile 足够。"""
+    """不依赖 torchcodec：F5 的推理只读取 WAV，用 soundfile 直接加载。"""
     import soundfile as sf
     import torch
     import torchaudio
@@ -124,7 +116,7 @@ def synth(text: str, speaker_wav: str, reference_text: str, speed: float = 1.0) 
         raise ValueError(f"text 超过 {MAX_TEXT_CHARS} 字")
     if not reference_text:
         raise ValueError("reference_text 不能为空：F5-TTS 需要参考录音的文字稿")
-    reference = _to_wsl_path(speaker_wav)
+    reference = str(speaker_wav or "").strip()
     if not os.path.isfile(reference):
         raise ValueError("speaker_wav 参考音频不存在：" + reference[:120])
     speed = max(0.7, min(1.3, float(speed or 1.0)))
@@ -193,7 +185,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="本机 F5-TTS v1 Base 克隆 worker")
-    parser.add_argument("--host", default=os.getenv("XJ_LOCAL_TTS_HOST", "0.0.0.0"))
+    # 默认只监听回环地址：worker 的 /synthesize 接受本机文件路径，不应暴露给局域网。
+    parser.add_argument("--host", default=os.getenv("XJ_LOCAL_TTS_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("XJ_LOCAL_TTS_PORT", "8770")))
     parser.add_argument("--model-dir", default=os.getenv("XJ_F5_MODEL_DIR", str(DEFAULT_MODEL)))
     parser.add_argument("--device", default=os.getenv("XJ_LOCAL_TTS_DEVICE", "cuda:0"))

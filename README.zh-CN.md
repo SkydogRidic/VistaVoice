@@ -4,7 +4,7 @@
 
 VistaVoice 是一个可本机运行的参考项目：把景区知识库问答、RAG、多轮流式对话、路线规划、语音输入、本机语音合成和 Live2D 数字人讲解整合在一套 FastAPI + React 应用里。
 
-> **支持平台：** Windows 10/11 + WSL2（Ubuntu）+ NVIDIA GPU。启动脚本和本机 TTS 路线按这套环境编写并实测。
+> **支持平台：** Windows 10/11（服务端、前端与本机 TTS 均为 Windows 原生运行）+ 支持 WebGL2 的现代浏览器。本机 F5-TTS 强烈建议使用 NVIDIA GPU，但不依赖 WSL。
 
 ## 项目来源与数据说明
 
@@ -18,7 +18,7 @@ VistaVoice 是一个可本机运行的参考项目：把景区知识库问答、
 - **流式 AI 对话**：`POST /api/public/ask/stream`（SSE），带会话历史；模型自己决定这一轮要不要查知识库、查什么，再据此作答。
 - **单轮问答接口**：`POST /api/public/ask`，用于简单接入和评测。
 - **数字人**：每个景区可从 4 款官方 Live2D 示例角色（Haru、Hiyori、Natori、Mark）中选择，带自动眨眼、呼吸、物理、动作和由音频驱动的口型。
-- **语音输出**：WSL 里的本机 F5-TTS v1 Base worker，支持零样本声音克隆；另可选豆包声音复刻。上传 WAV 后会用本机 faster-whisper 自动识别参考文字（保存前可修改），不需要手写文字稿。每条声线独立保存并绑定到景区。
+- **语音输出**：Windows 原生虚拟环境里的本机 F5-TTS v1 Base worker，支持零样本声音克隆；另可选豆包声音复刻。上传 WAV 后会用本机 faster-whisper 自动识别参考文字（保存前可修改），不需要手写文字稿。每条声线独立保存并绑定到景区。
 - **语音输入**：浏览器录音 → 本机 faster-whisper large-v3 转写 → 可编辑文本 → 发送。
 - **游客端体验**：欢迎页、对话、路线推荐与讲解播放、景点详情和定位助手。
 - **管理后台**：模型设置、声音库、技能/人设、知识库、报告、数据大屏和审计等。
@@ -35,7 +35,7 @@ VistaVoice 是一个可本机运行的参考项目：把景区知识库问答、
 FastAPI 后端（backend/app/） ───── SQLite（backend/data/xiaojuan.db）
   ├─ 检索 + RAG + 对话编排
   ├─ 大模型：任意 OpenAI 兼容接口（默认 DeepSeek）
-  ├─ F5-TTS worker（WSL2 CUDA，http://127.0.0.1:8770）
+  ├─ F5-TTS worker（Windows 原生 .venv-f5，CUDA 或 CPU，http://127.0.0.1:8770）
   ├─ faster-whisper 语音识别（CPU）
 └─ 可选豆包 TTS
 ```
@@ -54,16 +54,16 @@ FastAPI 后端（backend/app/） ───── SQLite（backend/data/xiaojuan.
 | 项目 | 要求 |
 | --- | --- |
 | 操作系统 | Windows 10/11 x64 |
-| WSL | WSL2 + Ubuntu；WSL 内能跑 NVIDIA 驱动（`wsl -d Ubuntu -- nvidia-smi`） |
-| Python | Windows 侧 Python 3.12 x64 |
+| Python | 主后端 3.12 x64；本机 F5-TTS 使用单独的 3.13 x64 虚拟环境（`.venv-f5`） |
+| GPU（可选） | NVIDIA GPU 与可用的较新驱动；只有本机 F5-TTS 需要，无 GPU 时仍可用 CPU 运行但很慢 |
 | Node.js | 20 以上（实测 24.14.1 / npm 11.11.0） |
 | 浏览器 | Edge 或 Chrome，支持 WebGL2 |
-| 磁盘 | 约 10–15 GB 空余，给模型、WSL 环境和依赖 |
+| 磁盘 | 约 10–15 GB 空余，给模型、两个虚拟环境和依赖 |
 | 网络 | 需要下载 Python/npm 包、模型，并访问外部大模型 API |
 
-本机 F5-TTS worker 需要 WSL 里带 CUDA 的 PyTorch 环境。强烈建议使用 GPU；没有 CUDA 时会非常慢。只用文字问答时不依赖语音 worker。
+本机 F5-TTS worker 在独立的 Windows 虚拟环境 `.venv-f5` 里运行，需要带 CUDA 的 PyTorch 才有可用的合成速度。只用文字问答、或改用豆包云音色时，不依赖这个 worker。
 
-## 安装配置（Windows + WSL2）
+## 安装配置（Windows 原生）
 
 以下 PowerShell 命令在项目根目录执行。若 PowerShell 禁止执行脚本，可用 `powershell -ExecutionPolicy Bypass -File ...`，或在当前会话调整执行策略。
 
@@ -131,33 +131,40 @@ backend/models/f5-tts/
 
 该目录需要 `config.json`、`model.bin`、`tokenizer.json`、`vocabulary.json` 和 `preprocessor_config.json`。如果放在别处，设置 `XJ_ASR_MODEL_PATH` 或 `asr.model_path`。
 
-### 4. 本机 F5-TTS worker（WSL2）
+### 4. 本机 F5-TTS worker（Windows 原生）
 
-后端通过 `wsl.exe` 启动 worker，默认使用 `/root/f5-venv/bin/python`。下面命令在 WSL Ubuntu 中执行；仓库路径只是示例：
+worker 是独立的 Python 进程，使用单独虚拟环境（不要和主后端共用），由主后端通过 HTTP（默认 `127.0.0.1:8770`）调用；不需要 WSL。
 
-```bash
-# 在 WSL 中执行；按你的系统调整 Python 版本 / CUDA 索引。
-python3.13 -m venv --system-site-packages /root/f5-venv
+```powershell
+# 在项目根目录执行；worker 建议用 Python 3.13 x64。
+py -3.13 -m venv .venv-f5
+.\.venv-f5\Scripts\python.exe -m pip install --upgrade pip
 
-# 先装带 CUDA 的 torch / torchaudio。本项目实测环境：
-# torch 2.12.0+cu130、torchaudio 2.11.0+cu130、RTX 4060 Laptop 8 GB。
-/root/f5-venv/bin/python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu130
+# 先装带 CUDA 的 torch / torchaudio（按你的显卡驱动选择 CUDA 版本索引）。
+# 本项目实测环境：Windows 11 / Python 3.13.5 / torch 2.12.0+cu130 / torchaudio 2.11.0+cu130 / RTX 4060 Laptop 8 GB。
+.\.venv-f5\Scripts\python.exe -m pip install torch==2.12.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu130
+# 如果 download.pytorch.org 访问慢，可换镜像（需要支持 pip 索引格式）：
+# .\.venv-f5\Scripts\python.exe -m pip install torch==2.12.0 torchaudio==2.11.0 --index-url https://mirrors.nju.edu.cn/pytorch/whl/cu130/
 
-# 再装 F5 推理所需依赖。
-/root/f5-venv/bin/python -m pip install -r /mnt/c/path/to/VistaVoice/backend/requirements-f5-wsl.txt --no-deps
+# 再装 F5 推理依赖（--no-deps：保留上面已装好的 CUDA 版 torch）。
+.\.venv-f5\Scripts\python.exe -m pip install -r backend\requirements-f5.txt --no-deps
 ```
 
 自检：
 
-```bash
-/root/f5-venv/bin/python -c "import torch, f5_tts, vocos; print(torch.cuda.is_available())"
+```powershell
+.\.venv-f5\Scripts\python.exe -c "import torch, f5_tts, vocos; print(torch.__version__, torch.cuda.is_available())"
 ```
+
+有 NVIDIA GPU 时应输出 `2.12.0+cu130 True`。没有 CUDA 时也可以设置 `XJ_LOCAL_TTS_DEVICE=cpu` 后再启动 worker，但合成会非常慢。
 
 说明：
 
-- worker 端口是 `8770`，日志在 `/tmp/xj-local-tts.log`。
-- `XJ_LOCAL_TTS_PYTHON` 可以覆盖 worker 的 Python 路径；`XJ_LOCAL_TTS_URL` 可以覆盖后端使用的 worker 地址。
-- 如果 WSL 发行版不叫 `Ubuntu`，需要改 `start-demo.ps1` 里的 `wsl -d Ubuntu`。
+- 一键脚本会自动启动 worker；手动启停可在 `backend/` 运行 `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start`（也支持 `stop` / `restart` / `status`）。
+- worker 默认只监听 `127.0.0.1:8770`，日志在 `backend\data\local-tts\worker.log`。
+- `backend\requirements-f5.txt` 是含传递依赖的完整锁版本清单（Python 3.13 额外需要 `audioop-lts`），安装时必须带 `--no-deps`。`f5-tts` 声明的训练/扩展依赖（`accelerate`、`datasets`、`wandb`、`gradio`、`torchcodec` 等）不需要安装，`pip check` 对这些缺失项的提示可以忽略。
+- `XJ_LOCAL_TTS_PYTHON` 或 `config.yaml` 的 `voice.python` 可以覆盖 worker 的 Python 路径；`XJ_LOCAL_TTS_URL` 或 `voice.local_url` 可以覆盖后端使用的 worker 地址（指向远程地址时不会在本地自启动）。
+- 如果希望由主后端进程的生命周期自动启停 worker，把 `voice.local_autostart` 设为 `true`；默认 `false`，由 `start-demo.ps1` 负责启动。
 - worker 不可用时，前端和文字对话仍可启动；Live2D 不会有声音。
 
 ### 5. 配置
@@ -178,7 +185,7 @@ python3.13 -m venv --system-site-packages /root/f5-venv
 powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 ```
 
-或者直接双击 `start-demo.bat`。脚本会启动后端、WSL 里的 F5 worker 和 Vite 前端；如果 `backend/data/xiaojuan.db` 不存在，会调用 `backend/scripts/seed.py` 导入 `backend/seed/` 里的示例数据。
+或者直接双击 `start-demo.bat`。脚本会启动后端、Windows 原生的 F5 worker 和 Vite 前端；如果 `backend/data/xiaojuan.db` 不存在，会调用 `backend/scripts/seed.py` 导入 `backend/seed/` 里的示例数据。
 
 首次运行会：
 
@@ -203,7 +210,7 @@ powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
 ```
 
-手动开发时，可在 `backend/` 运行 `uvicorn app.main:app --host 127.0.0.1 --port 8765`，在 `frontend/` 运行 `npm run dev`；需要语音时，在 WSL 中运行 `bash backend/scripts/local_tts_wsl.sh start`。
+手动开发时，可在 `backend/` 运行 `uvicorn app.main:app --host 127.0.0.1 --port 8765`，在 `frontend/` 运行 `npm run dev`；需要语音时，在 `backend/` 运行 `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start`（或把 `voice.local_autostart` 设为 `true`）。
 
 ## 数字人形象
 
@@ -283,7 +290,7 @@ cd backend
 └─ samples/                本机声音样本（Git 忽略）
 ```
 
-本机/生成内容（`.venv/`、`backend/data/`、`backend/models/`、`samples/`、`frontend/node_modules/`、`frontend/dist/`、`backend/skills/juan/`）均已写入 `.gitignore`。
+本机/生成内容（`.venv/`、`.venv-f5/`、`backend/data/`、`backend/models/`、`samples/`、`frontend/node_modules/`、`frontend/dist/`、`backend/skills/juan/`）均已写入 `.gitignore`。
 
 ## 安全与隐私
 

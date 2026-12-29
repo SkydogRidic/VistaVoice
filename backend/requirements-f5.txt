@@ -1,0 +1,129 @@
+# F5-TTS worker · Windows 原生推理环境依赖（独立 .venv-f5，不使用 WSL）
+#
+# 本文件是从干净 Windows venv 实测得到的推理依赖完整清单（含传递依赖，锁版本）。
+# 实测环境：Windows 11 / Python 3.13.5 / torch 2.12.0+cu130 /
+# torchaudio 2.11.0+cu130 / RTX 4060 Laptop 8GB（NVIDIA 驱动 617.71）。
+#
+# 安装步骤（仅推理，不训练）：
+#   1. 先按 README 安装带 CUDA 的 torch / torchaudio。它们取决于显卡驱动和 CUDA，
+#      不在本文件中；本文件也不负责替换它们。
+#   2. 在项目根目录执行：
+#      .\.venv-f5\Scripts\python.exe -m pip install -r backend\requirements-f5.txt --no-deps
+#
+# 必须带 --no-deps：f5-tts 声明的 accelerate、datasets、wandb、gradio、bitsandbytes、
+# torchcodec、ema-pytorch、transformers-stream-generator 等是训练/扩展路径的依赖，
+# worker 只走推理路径（trainer 模块已被 stub），已验证无需安装。因此 pip check
+# 会报告这些 f5-tts 依赖缺失，属于预期现象。
+# Python 3.13 已移除标准库 audioop，pydub 需要 audioop-lts；3.12 会自动跳过它。
+# worker 用 soundfile 读取参考 WAV，不需要 ffmpeg / torchcodec。
+accelerated-scan==0.3.1
+annotated-doc==0.0.7
+annotated-types==0.9.0
+antlr4-python3-runtime==4.9.3
+anyascii==0.3.3
+anyio==4.16.0
+assoc-scan==0.1.0
+audioop-lts==0.3.1; python_version >= "3.13"
+boto3==1.45.9
+botocore==1.45.9
+cached_path==1.8.10
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+cloudpickle==3.1.3
+colorama==0.4.6
+contourpy==1.4.0
+cryptography==51.0.1
+cycler==0.12.1
+decorator==5.3.2
+einops==0.8.2
+einx==0.4.3
+encodec==0.1.1
+f5-tts==1.2.0
+filelock==3.32.7
+fonttools==4.69.1
+frozendict==2.5.1
+fsspec==2026.9.0
+google-api-core==2.46.2
+google-auth==2.63.7
+google-cloud-core==2.9.2
+google-cloud-storage==3.18.2
+google-crc32c==1.9.1
+google-resumable-media==2.11.1
+googleapis-common-protos==1.76.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore==1.0.9
+httpx==0.29.0
+huggingface_hub==1.33.0
+hydra-core==1.3.8
+idna==3.22
+inflect==7.5.0
+Jinja2==3.1.6
+jmespath==1.1.0
+joblib==1.6.0
+kiwisolver==1.5.1
+lazy-loader==0.6
+librosa==1.0.1
+llvmlite==0.50.0
+loguru==0.8.0
+markdown-it-py==4.4.0
+MarkupSafe==3.0.4
+matplotlib==3.10.9
+mdurl==0.1.2
+more-itertools==11.2.1
+mpmath==1.3.0
+msgpack==1.2.4
+narwhals==2.31.0
+networkx==3.7
+numba==0.68.1
+numpy==2.3.5
+omegaconf==2.3.1
+opentelemetry-api==1.46.2
+packaging==26.4
+pillow==13.0.0
+platformdirs==4.16.0
+pooch==1.9.0
+proto-plus==1.29.0
+protobuf==7.37.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+pydub==0.25.1
+Pygments==2.21.1
+pyparsing==3.3.4
+pypinyin==0.55.0
+python-dateutil==4.0.0
+PyYAML==6.0.2
+regex==2026.12.31
+requests==2.34.2
+rich==13.9.4
+rjieba==0.2.2
+s3transfer==0.19.5
+safetensors==0.8.0
+scikit-learn==1.10.0
+scipy==1.17.1
+setuptools==81.0.0
+shellingham==1.5.4
+soundfile==0.14.0
+soxr==1.2.0
+sympy==1.14.0
+threadpoolctl==3.8.0
+tokenizers==0.23.1
+torch-einops-utils==0.2.11
+torchdiffeq==0.2.5
+tqdm==4.67.3
+transformers==5.24.0
+typeguard==4.7.0
+typer==0.30.3
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+Unidecode==1.4.0
+urllib3==2.8.1
+vocos==0.1.0
+win32_setctime==1.2.1
+x-transformers==2.35.16

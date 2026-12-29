@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 VistaVoice is a locally runnable reference project for a scenic-area knowledge-base assistant with a Live2D digital-human guide. It combines multi-scenic-area retrieval-augmented generation (RAG), streaming multi-turn chat, route planning, voice input, local text-to-speech and optional cloud services in one FastAPI + React application.
 
-> **Platform:** Windows 10/11 + WSL2 (Ubuntu) + an NVIDIA GPU. The startup scripts and local TTS path are written and tested for this setup.
+> **Platform:** Windows 10/11 x64, with the server, startup scripts, frontend tooling and local TTS worker all running natively on Windows (no WSL required). The UI needs a modern browser with WebGL2. An NVIDIA GPU is strongly recommended for local F5-TTS.
 
 ## Origin and data notice
 
@@ -18,7 +18,7 @@ The scenic-area documents and visitor-behaviour workbook under `backend/seed/` c
 - **Streaming AI guide** — `POST /api/public/ask/stream` (SSE) with conversation history and model-directed knowledge-base search via a tool call.
 - **Single-turn Q&A API** — `POST /api/public/ask` for simple integrations and evaluation.
 - **Digital human** — choose one of four official Live2D sample characters (Haru, Hiyori, Natori, Mark) for each scenic area, with automatic blinking, breathing, physics, motions and audio-driven lip sync.
-- **Voice** — a local F5-TTS v1 Base worker in WSL for zero-shot voice cloning, plus an optional Doubao voice-cloning provider. Uploading a WAV automatically produces the reference transcript with local faster-whisper (editable before saving), so no handwritten transcript is required. Voice profiles are stored independently and bound to a scenic area.
+- **Voice** — a local F5-TTS v1 Base worker in its own native Windows virtual environment for zero-shot voice cloning, plus an optional Doubao voice-cloning provider. Uploading a WAV automatically produces the reference transcript with local faster-whisper (editable before saving), so no handwritten transcript is required. Voice profiles are stored independently and bound to a scenic area.
 - **Speech input** — browser recording → local faster-whisper large-v3 transcription → editable text → send.
 - **Visitor experience** — welcome page, chat, route recommendations with guided playback, point-of-interest pages and location helpers.
 - **Admin console** — model settings, voice library, skills/persona settings, knowledge management, reports, dashboard and audit views.
@@ -35,7 +35,7 @@ Browser (React + TypeScript + Vite)
 FastAPI backend (backend/app/) ───── SQLite (backend/data/xiaojuan.db)
   ├─ retrieval + RAG + chat orchestration
   ├─ LLM provider (any OpenAI-compatible API; DeepSeek by default)
-  ├─ F5-TTS worker (WSL2 CUDA, http://127.0.0.1:8770)
+  ├─ F5-TTS worker (native Windows .venv-f5, CUDA or CPU, http://127.0.0.1:8770)
   ├─ faster-whisper ASR (CPU)
 └─ optional Doubao TTS integration
 ```
@@ -54,16 +54,16 @@ FastAPI backend (backend/app/) ───── SQLite (backend/data/xiaojuan.db)
 | Item | Requirement |
 | --- | --- |
 | OS | Windows 10/11 x64 |
-| WSL | WSL2 with Ubuntu; NVIDIA driver visible in WSL (`wsl -d Ubuntu -- nvidia-smi`) |
-| Python | 3.12 x64 on Windows |
+| Python | 3.12 x64 for the backend; a separate 3.13 x64 environment (`.venv-f5`) for local F5-TTS |
+| GPU (optional) | An NVIDIA GPU with a recent driver; only local F5-TTS needs it, and the CPU fallback is very slow |
 | Node.js | 20+ (tested with 24.14.1 / npm 11.11.0) |
 | Browser | Edge or Chrome with WebGL2 |
-| Disk | roughly 10–15 GB free for models, WSL environment and dependencies |
+| Disk | roughly 10–15 GB free for models, two virtual environments and dependencies |
 | Network | needed for Python/npm packages, model downloads and an external LLM API |
 
-The local F5-TTS worker needs a CUDA-enabled PyTorch environment inside WSL. A GPU is strongly recommended; without CUDA the worker may be very slow. Text-only features still work without the voice worker.
+The local F5-TTS worker runs in a separate Windows virtual environment (`.venv-f5`) and needs a CUDA build of PyTorch for practical synthesis speed. Text-only features and the optional Doubao cloud voices do not need this worker.
 
-## Setup (Windows + WSL2)
+## Setup (native Windows)
 
 Run the PowerShell commands below from the repository root. If your PowerShell blocks scripts, use `powershell -ExecutionPolicy Bypass -File ...` or adjust the execution policy for the session.
 
@@ -131,34 +131,41 @@ If Hugging Face is unreachable, use the ModelScope link above or a trusted Huggi
 
 The directory needs `config.json`, `model.bin`, `tokenizer.json`, `vocabulary.json` and `preprocessor_config.json`. Set `XJ_ASR_MODEL_PATH` or `asr.model_path` if you keep it elsewhere.
 
-### 4. Local F5-TTS worker (WSL2)
+### 4. Local F5-TTS worker (native Windows)
 
-The backend starts the worker through `wsl.exe`, using `/root/f5-venv/bin/python` by default. To create that environment (commands run inside WSL Ubuntu; the repo path below is an example):
+The worker is a separate Python process in its own virtual environment (do not reuse the backend venv). The backend talks to it over HTTP (default `127.0.0.1:8770`); no WSL is involved.
 
-```bash
-# From WSL. Adjust the Python version / CUDA index to match your system.
-python3.13 -m venv --system-site-packages /root/f5-venv
+```powershell
+# Run from the repository root; Python 3.13 x64 is recommended for the worker.
+py -3.13 -m venv .venv-f5
+.\.venv-f5\Scripts\python.exe -m pip install --upgrade pip
 
-# Install a CUDA build of torch and torchaudio first. This project was tested with
-# torch 2.12.0+cu130 / torchaudio 2.11.0+cu130 on an RTX 4060 Laptop 8 GB.
-/root/f5-venv/bin/python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu130
+# Install the CUDA build of torch / torchaudio first (pick the CUDA index that matches your driver).
+# Tested here: Windows 11 / Python 3.13.5 / torch 2.12.0+cu130 / torchaudio 2.11.0+cu130 / RTX 4060 Laptop 8 GB.
+.\.venv-f5\Scripts\python.exe -m pip install torch==2.12.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu130
+# If download.pytorch.org is slow, use a PEP 503 mirror instead:
+# .\.venv-f5\Scripts\python.exe -m pip install torch==2.12.0 torchaudio==2.11.0 --index-url https://mirrors.nju.edu.cn/pytorch/whl/cu130/
 
-# Then install the inference-only F5 dependencies.
-/root/f5-venv/bin/python -m pip install -r /mnt/c/path/to/VistaVoice/backend/requirements-f5-wsl.txt --no-deps
+# Then install the inference-only F5 dependencies (--no-deps keeps the CUDA torch build).
+.\.venv-f5\Scripts\python.exe -m pip install -r backend\requirements-f5.txt --no-deps
 ```
 
 Check the environment with:
 
-```bash
-/root/f5-venv/bin/python -c "import torch, f5_tts, vocos; print(torch.cuda.is_available())"
+```powershell
+.\.venv-f5\Scripts\python.exe -c "import torch, f5_tts, vocos; print(torch.__version__, torch.cuda.is_available())"
 ```
+
+With an NVIDIA GPU this should print `2.12.0+cu130 True`. Without CUDA you can still run the worker with `XJ_LOCAL_TTS_DEVICE=cpu`, but synthesis is very slow.
 
 Useful details:
 
-- The worker runs on port `8770`; its log is `/tmp/xj-local-tts.log`.
-- `XJ_LOCAL_TTS_PYTHON` overrides the worker Python path; `XJ_LOCAL_TTS_URL` overrides the URL used by the backend.
-- If your WSL distro is not named `Ubuntu`, update the `wsl -d Ubuntu` calls in `start-demo.ps1`.
-- If the worker is not available, the frontend/text chat still starts; Live2D will have no voice.
+- The one-click script starts the worker automatically. To manage it manually from `backend/`, run `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start` (`stop`, `restart` and `status` are also supported).
+- The worker listens on `127.0.0.1:8770` only; its log is `backend\data\local-tts\worker.log`.
+- `backend\requirements-f5.txt` is a complete locked list (transitive dependencies included; Python 3.13 additionally needs `audioop-lts`) and must be installed with `--no-deps`. The training/extension dependencies declared by `f5-tts` (`accelerate`, `datasets`, `wandb`, `gradio`, `torchcodec`, etc.) are not needed, so the missing-dependency warnings from `pip check` can be ignored.
+- `XJ_LOCAL_TTS_PYTHON` or `voice.python` in `config.yaml` overrides the worker Python path; `XJ_LOCAL_TTS_URL` or `voice.local_url` overrides the worker URL used by the backend (no local worker is started when the URL points to another machine).
+- To let the backend process start and stop the worker with its own lifespan, set `voice.local_autostart` to `true`. It defaults to `false` because `start-demo.ps1` owns the worker in the demo setup.
+- If the worker is not available, the frontend and text chat still start; Live2D will have no voice.
 
 ### 5. Configuration
 
@@ -178,7 +185,7 @@ If no LLM key is configured, the single-turn API falls back to extractive answer
 powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 ```
 
-or double-click `start-demo.bat`. The script starts the backend, the WSL F5 worker and the Vite dev server. If `backend/data/xiaojuan.db` is missing it runs `backend/scripts/seed.py` with the sample data in `backend/seed/`.
+or double-click `start-demo.bat`. The script starts the backend, the native Windows F5 worker and the Vite dev server. If `backend/data/xiaojuan.db` is missing it runs `backend/scripts/seed.py` with the sample data in `backend/seed/`.
 
 On first run:
 
@@ -203,7 +210,7 @@ Stop the demo with `stop-demo.bat` or:
 powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
 ```
 
-For manual development start `uvicorn app.main:app --host 127.0.0.1 --port 8765` from `backend/`, `npm run dev` from `frontend/`, and, if wanted, `bash backend/scripts/local_tts_wsl.sh start` inside WSL.
+For manual development start `uvicorn app.main:app --host 127.0.0.1 --port 8765` from `backend/`, `npm run dev` from `frontend/`, and, if wanted, `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start` from `backend/` (or set `voice.local_autostart` to `true`).
 
 ## Digital human avatars
 
@@ -283,7 +290,7 @@ These call a configured real LLM and are not part of the offline unit test suite
 └─ samples/                local voice samples (gitignored)
 ```
 
-Local-only and generated content (`.venv/`, `backend/data/`, `backend/models/`, `samples/`, `frontend/node_modules/`, `frontend/dist/`, `backend/skills/juan/`) is excluded by `.gitignore`.
+Local-only and generated content (`.venv/`, `.venv-f5/`, `backend/data/`, `backend/models/`, `samples/`, `frontend/node_modules/`, `frontend/dist/`, `backend/skills/juan/`) is excluded by `.gitignore`.
 
 ## Security and privacy
 
