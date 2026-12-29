@@ -9,6 +9,7 @@
 | 分支 | `feat/windows-native-tts` |
 | PR 标题 | `feat: 本机 F5-TTS 迁移为 Windows 原生部署（移除 WSL）` |
 | 变更基线 | `main` @ `fe5aa71` |
+| 关联 PR | [#6](https://github.com/SkydogRidic/VistaVoice/pull/6) |
 
 ## 1. 背景与目标
 
