@@ -1,0 +1,313 @@
+{
+  "source": "C:\\Users\\skydo\\Desktop\\Projects\\VistaVoice\\backend\\data\\xiaojuan.db",
+  "target": "postgresql://postgres:@127.0.0.1:64840/vistavoice_migrate_test",
+  "dry_run": false,
+  "started_at": "2026-12-29T22:12:55",
+  "tables": {
+    "admin_user": {
+      "source_rows": 1,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 1,
+      "skipped_existing": 0,
+      "sequence_reset": "public.admin_user_id_seq",
+      "target_rows_after": 1
+    },
+    "api_key": {
+      "source_rows": 0,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 0,
+      "skipped_existing": 0,
+      "sequence_reset": "public.api_key_id_seq",
+      "target_rows_after": 0
+    },
+    "audit_log": {
+      "source_rows": 187,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 187,
+      "skipped_existing": 0,
+      "sequence_reset": "public.audit_log_id_seq",
+      "target_rows_after": 187
+    },
+    "report_snapshot": {
+      "source_rows": 1,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 1,
+      "skipped_existing": 0,
+      "sequence_reset": "public.report_snapshot_id_seq",
+      "target_rows_after": 1
+    },
+    "scene_switch_log": {
+      "source_rows": 1,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 1,
+      "skipped_existing": 0,
+      "sequence_reset": "public.scene_switch_log_id_seq",
+      "target_rows_after": 1
+    },
+    "scenic_area": {
+      "source_rows": 2,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 2,
+      "skipped_existing": 0,
+      "target_rows_after": 2
+    },
+    "skill_setting": {
+      "source_rows": 2,
+      "primary_key": [
+        "name"
+      ],
+      "target_rows_before": 0,
+      "inserted": 2,
+      "skipped_existing": 0,
+      "target_rows_after": 2
+    },
+    "tourist": {
+      "source_rows": 50000,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 50000,
+      "skipped_existing": 0,
+      "target_rows_after": 50000
+    },
+    "visitor_pref": {
+      "source_rows": 0,
+      "primary_key": [
+        "session_id",
+        "area_id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 0,
+      "skipped_existing": 0,
+      "target_rows_after": 0
+    },
+    "voice_profile": {
+      "source_rows": 5,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 5,
+      "skipped_existing": 0,
+      "target_rows_after": 5
+    },
+    "api_key_usage": {
+      "source_rows": 0,
+      "primary_key": [
+        "key_id",
+        "day"
+      ],
+      "target_rows_before": 0,
+      "inserted": 0,
+      "skipped_existing": 0,
+      "target_rows_after": 0
+    },
+    "attraction": {
+      "source_rows": 22,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 22,
+      "skipped_existing": 0,
+      "target_rows_after": 22
+    },
+    "avatar_config": {
+      "source_rows": 2,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 2,
+      "skipped_existing": 0,
+      "sequence_reset": "public.avatar_config_id_seq",
+      "target_rows_after": 2
+    },
+    "clone_task": {
+      "source_rows": 0,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 0,
+      "skipped_existing": 0,
+      "target_rows_after": 0
+    },
+    "knowledge_doc": {
+      "source_rows": 4,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 4,
+      "skipped_existing": 0,
+      "sequence_reset": "public.knowledge_doc_id_seq",
+      "target_rows_after": 4
+    },
+    "qa_log": {
+      "source_rows": 98,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 98,
+      "skipped_existing": 0,
+      "sequence_reset": "public.qa_log_id_seq",
+      "target_rows_after": 98
+    },
+    "route_plan": {
+      "source_rows": 30,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 30,
+      "skipped_existing": 0,
+      "target_rows_after": 30
+    },
+    "scene_setting": {
+      "source_rows": 2,
+      "primary_key": [
+        "area_id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 2,
+      "skipped_existing": 0,
+      "target_rows_after": 2
+    },
+    "visit_record": {
+      "source_rows": 140447,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 140447,
+      "skipped_existing": 0,
+      "sequence_reset": "public.visit_record_id_seq",
+      "target_rows_after": 140447
+    },
+    "emotion_log": {
+      "source_rows": 103,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 103,
+      "skipped_existing": 0,
+      "sequence_reset": "public.emotion_log_id_seq",
+      "target_rows_after": 103
+    },
+    "feedback": {
+      "source_rows": 0,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 0,
+      "skipped_existing": 0,
+      "sequence_reset": "public.feedback_id_seq",
+      "target_rows_after": 0
+    },
+    "knowledge_chunk": {
+      "source_rows": 208,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 208,
+      "skipped_existing": 0,
+      "sequence_reset": "public.knowledge_chunk_id_seq",
+      "target_rows_after": 208
+    },
+    "performance": {
+      "source_rows": 20,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 20,
+      "skipped_existing": 0,
+      "sequence_reset": "public.performance_id_seq",
+      "target_rows_after": 20
+    },
+    "proactive_log": {
+      "source_rows": 4,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 4,
+      "skipped_existing": 0,
+      "sequence_reset": "public.proactive_log_id_seq",
+      "target_rows_after": 4
+    },
+    "qa_log_chunk": {
+      "source_rows": 367,
+      "primary_key": [
+        "id"
+      ],
+      "target_rows_before": 0,
+      "inserted": 367,
+      "skipped_existing": 0,
+      "sequence_reset": "public.qa_log_chunk_id_seq",
+      "target_rows_after": 367
+    }
+  },
+  "samples": {
+    "checked": 74,
+    "mismatches": []
+  },
+  "material_mapping": {
+    "areas": 2
+  },
+  "order": [
+    "admin_user",
+    "api_key",
+    "audit_log",
+    "report_snapshot",
+    "scene_switch_log",
+    "scenic_area",
+    "skill_setting",
+    "tourist",
+    "visitor_pref",
+    "voice_profile",
+    "api_key_usage",
+    "attraction",
+    "avatar_config",
+    "clone_task",
+    "knowledge_doc",
+    "qa_log",
+    "route_plan",
+    "scene_setting",
+    "visit_record",
+    "emotion_log",
+    "feedback",
+    "knowledge_chunk",
+    "performance",
+    "proactive_log",
+    "qa_log_chunk"
+  ],
+  "missing_target_tables": [],
+  "source_foreign_key_violations": [],
+  "source_integrity_check": "ok",
+  "finished_at": "2026-12-29T22:13:02"
+}

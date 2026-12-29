@@ -72,6 +72,9 @@ export function AdminLayout() {
           <a href="/visitor/welcome" title="游客端预览" aria-label="游客端预览">
             <Icon name="go" size={18}/><span>游客端预览</span>
           </a>
+          <NavLink to="/settings/server" title="服务器设置" aria-label="服务器设置" className={({ isActive }) => (isActive ? 'active' : '')}>
+            <Icon name="panel" size={18}/><span>服务器设置</span>
+          </NavLink>
         </nav>
       </aside>
 

@@ -32,7 +32,7 @@ VistaVoice 是一个可本机运行的参考项目：把景区知识库问答、
   └─ 管理后台：/admin/*
           │  REST + SSE
           ▼
-FastAPI 后端（backend/app/） ───── SQLite（backend/data/xiaojuan.db）
+FastAPI 后端（backend/app/） ───── PostgreSQL（正式/联调，Alembic）/ SQLite（本地回归，backend/data/xiaojuan.db）
   ├─ 检索 + RAG + 对话编排
   ├─ 大模型：任意 OpenAI 兼容接口（默认 DeepSeek）
   ├─ F5-TTS worker（Windows 原生 .venv-f5，CUDA 或 CPU，http://127.0.0.1:8770）
@@ -210,7 +210,73 @@ powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
 ```
 
-手动开发时，可在 `backend/` 运行 `uvicorn app.main:app --host 127.0.0.1 --port 8765`，在 `frontend/` 运行 `npm run dev`；需要语音时，在 `backend/` 运行 `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start`（或把 `voice.local_autostart` 设为 `true`）。
+手动开发时，可在 `backend/` 运行 `uvicorn app.main:app --host 0.0.0.0 --port 8765`，在 `frontend/` 运行 `npm run dev`；需要语音时，在 `backend/` 运行 `..\.venv\Scripts\python.exe -m app.services.local_tts_launcher start`（或把 `voice.local_autostart` 设为 `true`）。
+
+### 本机测试启动脚本（游客端 + 管理端，默认不启动 TTS worker）
+
+想在自己电脑上快速测试当前游客端和管理端，可直接运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-local-test.ps1
+# 或双击 start-local-test.bat
+```
+
+脚本会在 `8765` 启动后端 API、在 `5174` 启动 Vite 前端，等待就绪后打印本机/局域网地址（带网卡名）并打开入口页。数据库沿用现有 `backend/.env` / `VV_*` 配置：默认复用 `backend/data/xiaojuan.db`，配置了 PostgreSQL 就自动使用 PostgreSQL。
+
+默认不启动 F5-TTS worker，避免等待本地语音模型；需要时可加 `-WithTts`。停止：
+
+```powershell
+.\start-local-test.bat -Stop
+# 或
+powershell -ExecutionPolicy Bypass -File .\start-local-test.ps1 -Stop
+```
+
+日志在 `.runtime-temp\local-test-backend.*.log` / `local-test-frontend.*.log`。
+
+## 第一阶段：PostgreSQL、远程壳、游客账号与试聊额度
+
+第一阶段（路线图第 1–6 项）说明见 [docs/phase1/](./docs/phase1/)：
+
+- [contracts.md](./docs/phase1/contracts.md)：冻结的 OpenAPI 契约、鉴权 scope、错误格式、音频限制、运行时服务器地址规则；机器可读契约 [openapi.json](./docs/phase1/openapi.json)，生成的 TypeScript 类型在 `frontend/src/api/schema.d.ts`。
+- [data-model.md](./docs/phase1/data-model.md)：PostgreSQL 实体/约束、游客账号、试聊额度与旧素材映射。
+- [postgres.md](./docs/phase1/postgres.md)：Docker 本机 PostgreSQL、Alembic、SQLite → PostgreSQL 迁移（dry-run、可重复导入、行数/抽样核对、备份与回滚）。
+- [app-shells.md](./docs/phase1/app-shells.md)：Capacitor Android 游客端与 Tauri 2 Windows 管理端壳。
+- [acceptance.md](./docs/phase1/acceptance.md)：可重复执行的第一阶段验收清单。
+
+全新环境启动 PostgreSQL 与迁移：
+
+```powershell
+# 1) 本机 PostgreSQL 16（需要 Docker Desktop；也可使用已有 PostgreSQL 实例）
+powershell -ExecutionPolicy Bypass -File .\deploy\dev\postgres-compose.ps1
+
+# 2) 配置并迁移（把 backend/.env.example 复制为 backend/.env）
+cd backend
+$env:VV_DATABASE_URL = "postgresql://vistavoice:vistavoice@127.0.0.1:5432/vistavoice"
+..\.venv\Scripts\python.exe -m pip install -r requirements.txt
+..\.venv\Scripts\python.exe scripts\migrate_sqlite_to_pg.py --dry-run
+..\.venv\Scripts\python.exe scripts\migrate_sqlite_to_pg.py
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8765
+```
+
+`GET /health` 返回 `database: "postgresql"`。`VV_HOST`、`VV_PORT`、`VV_JWT_SECRET`、
+`VV_PUBLIC_BASE_URL`、`VV_CORS_ORIGINS`、`VV_UPLOAD_DIR`、`VV_TRIAL_DAILY_LIMIT`
+可不改代码覆盖 `config.yaml`；未设置 `VV_DATABASE_URL` 时继续使用 SQLite 做本地回归。
+
+游客账号接口在 `/api/auth/guest/*`（注册/登录/刷新/登出/me），与管理员令牌隔离。
+匿名文字问答按设备 + IP + 自然日计数（默认 3 条，可在管理后台“系统管理 → 试聊额度”修改），
+登录游客不受限制；语音识别/合成要求游客登录。旧网页游客流程保留。React 端新增
+“服务器设置”页（健康检查 + `localStorage` 持久化地址）、游客登录/注册弹窗、剩余额度显示、
+管理端游客账号管理页。
+
+APP 壳复用 `frontend/`：
+
+```powershell
+cd apps\mobile  ; npm install ; npm run sync:android   # 之后构建 Android debug APK
+cd ..\desktop   ; npm install ; npm run dev           # Tauri 管理端壳
+```
+
+两端 APP 都不内嵌服务端/数据库；手机需与服务器同一局域网，并在“服务器设置”填写
+`http://<局域网IP>:8765`。调试包允许明文 HTTP，正式包要求 HTTPS（第四阶段）。
 
 ## 数字人形象
 

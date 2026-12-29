@@ -5,6 +5,7 @@ import { useApi } from '../lib/hooks';
 import { publicApi } from '../api/endpoints';
 import { Loading, ErrorState, EmptyState } from '../components/States';
 import { useVisitor } from './VisitorContext';
+import { DEFAULT_AVATAR_PRESET } from '../avatar/presets';
 
 // Normal pace in backend/app/services/routing.py. The detail endpoint omits stay_min.
 const minutes: Record<string, number> = {
@@ -53,7 +54,7 @@ export function Attraction() {
           <p>建议停留约 {minutes[data.name] ?? 20} 分钟</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={ask}>
-          <Icon name="sound"/>听{scene?.avatar?.name ?? "小娟"}讲解
+          <Icon name="sound"/>听{scene?.avatar?.name?.trim() || DEFAULT_AVATAR_PRESET.defaultName}讲解
         </button>
       </div>
 

@@ -1,4 +1,4 @@
-﻿# VistaVoice · 一键启动演示环境
+# VistaVoice · 一键启动演示环境
 # 用法：  powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 #         powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -NoBrowser
 # 停止：  powershell -ExecutionPolicy Bypass -File .\stop-demo.ps1
@@ -14,7 +14,8 @@ $backendDir = Join-Path $root 'backend'
 $frontendDir = Join-Path $root 'frontend'
 $python = Join-Path $root '.venv\Scripts\python.exe'
 $stateFile = Join-Path $root '.demo-state.json'
-$BACKEND_PORT = 8765
+$BACKEND_HOST = if ($env:VV_HOST) { $env:VV_HOST } else { '0.0.0.0' }
+$BACKEND_PORT = if ($env:VV_PORT) { [int]$env:VV_PORT } else { 8765 }
 $FRONTEND_PORT = 5174
 $TTS_PORT = 8770
 
@@ -69,13 +70,13 @@ if (Test-Listening $BACKEND_PORT) {
     Write-Warn2 "端口 $BACKEND_PORT 已在监听，复用现有进程（不会重复启动）"
 } else {
     $db = Join-Path $backendDir 'data\xiaojuan.db'
-    if (-not (Test-Path $db)) {
+    if (-not $env:VV_DATABASE_URL -and -not (Test-Path $db)) {
         Write-Warn2 '未找到 data\xiaojuan.db，首次运行需要导入示范景区资料（约 1-2 分钟）'
         Push-Location $backendDir
         try { & $python 'scripts\seed.py' } finally { Pop-Location }
     }
     $proc = Start-Process -FilePath $python `
-        -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$BACKEND_PORT") `
+        -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--host', $BACKEND_HOST, '--port', "$BACKEND_PORT") `
         -WorkingDirectory $backendDir -WindowStyle Minimized -PassThru
     $state.backendPid = $proc.Id
     $state.startedByUs += 'backend'
@@ -154,6 +155,11 @@ $state | ConvertTo-Json | Set-Content -Path $stateFile -Encoding UTF8
 # ---------- 3. 演示入口 ----------
 $F = "http://127.0.0.1:$FRONTEND_PORT"
 $B = "http://127.0.0.1:$BACKEND_PORT"
+$lanIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.IPAddress -notlike '0.*' } |
+    Select-Object -First 1 -ExpandProperty IPAddress)
+if (-not $lanIp) { $lanIp = '127.0.0.1' }
+$LAN = "http://${lanIp}:$BACKEND_PORT"
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor DarkGray
 Write-Host '  VistaVoice · 演示环境已就绪' -ForegroundColor White
@@ -165,10 +171,14 @@ Write-Host ("  游客端 路线     {0}/visitor/route" -f $F)
 Write-Host ("  游客端 定位     {0}/visitor/locate" -f $F)
 Write-Host ("  管理后台        {0}/admin/login   账号 admin / admin" -f $F)
 Write-Host ("  接口文档        {0}/docs" -f $B)
+Write-Host ("  APP 服务器地址  {0}   （手机与电脑需在同一局域网）" -f $LAN) -ForegroundColor Green
+Write-Host ("  管理端/游客端桌面壳：在 APP 内「服务器设置」填这个地址并检查连通性") -ForegroundColor DarkGray
 Write-Host '------------------------------------------------------------' -ForegroundColor DarkGray
 Write-Host '  提示：' -ForegroundColor DarkGray
 Write-Host '   · 对话页若回答像原文摘录，说明还没配大模型密钥（去后台「模型设置」填）' -ForegroundColor DarkGray
 Write-Host '   · 停止：双击根目录的 stop-demo.bat（或运行 stop-demo.ps1）' -ForegroundColor DarkGray
+Write-Host '   · PostgreSQL：先运行 deploy\dev\postgres-compose.ps1（或 docker compose -f deploy/dev/postgres-compose.yml up -d），' -ForegroundColor DarkGray
+Write-Host '     再设置 VV_DATABASE_URL；首次迁移用 backend\scripts\migrate_sqlite_to_pg.py' -ForegroundColor DarkGray
 Write-Host '============================================================' -ForegroundColor DarkGray
 
 if (-not $NoBrowser) {

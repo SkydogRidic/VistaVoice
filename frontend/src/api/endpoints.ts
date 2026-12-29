@@ -1,4 +1,4 @@
-import { api, downloadFile } from './http';
+import { api, downloadFile, type VisitorTokenBundle, type VisitorUser } from './http';
 import type {
   AdminArea,
   AdminChunk,
@@ -48,6 +48,53 @@ export interface VoicePreview {
   note: string;
 }
 
+export interface TrialQuota {
+  logged_in: boolean;
+  limited: boolean;
+  day: string;
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  requires_login: boolean;
+}
+
+export interface TrialSetting {
+  daily_limit: number;
+  source?: string;
+  updated_by?: string;
+  updated_at?: string;
+  default_limit?: number;
+}
+
+export interface GuestUserAccount {
+  id: number;
+  username: string;
+  email?: string | null;
+  status: string;
+  created_at?: string;
+  last_login_at?: string | null;
+}
+
+export interface GuestUserList {
+  items: GuestUserAccount[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export const guestApi = {
+  register: (body: { username?: string; email?: string; password: string }) =>
+    api<VisitorTokenBundle>('/api/auth/guest/register', { method: 'POST', body, auth: false }),
+  login: (body: { account: string; password: string }) =>
+    api<VisitorTokenBundle>('/api/auth/guest/login', { method: 'POST', body, auth: false }),
+  refresh: (refreshToken: string) =>
+    api<VisitorTokenBundle>('/api/auth/guest/refresh', {
+      method: 'POST', body: { refresh_token: refreshToken }, auth: false,
+    }),
+  logout: () => api<{ logged_out: boolean }>('/api/auth/guest/logout', { method: 'POST' }),
+  me: () => api<VisitorUser>('/api/auth/guest/me'),
+};
+
 export const publicApi = {
   scenes: () => api<Scene[]>('/api/public/scenes'),
   areas: () => api<AreaPublic[]>('/api/public/areas'),
@@ -89,8 +136,11 @@ export const publicApi = {
   transcribe: (blob: Blob, filename = 'speech.webm') => {
     const form = new FormData();
     form.append('file', blob, filename);
-    return api<AsrTranscript>('/api/public/asr/transcribe', { method: 'POST', body: form, auth: false });
+    return api<AsrTranscript>('/api/public/asr/transcribe', { method: 'POST', body: form });
   },
+  trialQuota: () => api<TrialQuota>('/api/public/trial/quota'),
+  voiceAudio: (body: { area_id: string; text: string; speed?: number }) =>
+    api<Response>('/api/public/voice/audio', { method: 'POST', body, raw: true }),
 
   switchScene: (body: { to_area_id: string; from_area_id?: string | null; session_id: string }) =>
     api<{ area: AreaPublic; scene: Scene }>('/api/public/scenes/switch', { method: 'POST', body }),
@@ -215,6 +265,26 @@ export const adminApi = {
   patchUser: (userId: number, body: { role?: string; status?: string; password?: string }) =>
     api<SystemUser>(`/api/admin/users/${userId}`, { method: 'PATCH', body }),
   deleteUser: (userId: number) => api(`/api/admin/users/${userId}`, { method: 'DELETE' }),
+
+  transcribe: (blob: Blob, filename = 'speech.webm') => {
+    const form = new FormData();
+    form.append('file', blob, filename);
+    return api<AsrTranscript>('/api/admin/asr/transcribe', { method: 'POST', body: form });
+  },
+
+  guestUsers: (params: { q?: string; status?: string; limit?: number; offset?: number } = {}) =>
+    api<GuestUserList>(`/api/admin/guest-users${qs(params)}`),
+  patchGuestUser: (userId: number, body: { status?: string; password?: string }) =>
+    api<GuestUserAccount>(`/api/admin/guest-users/${userId}`, { method: 'PATCH', body }),
+  resetGuestPassword: (userId: number, password: string) =>
+    api<GuestUserAccount>(`/api/admin/guest-users/${userId}/reset-password`, {
+      method: 'POST', body: { password },
+    }),
+  trialSetting: () => api<TrialSetting>('/api/admin/settings/trial'),
+  patchTrialSetting: (dailyLimit: number) =>
+    api<TrialSetting>('/api/admin/settings/trial', {
+      method: 'PATCH', body: { daily_limit: dailyLimit },
+    }),
 
   audit: (params: { limit?: number; actor?: string; action?: string } = {}) => api<AuditEntry[]>(`/api/admin/audit${qs(params)}`),
 

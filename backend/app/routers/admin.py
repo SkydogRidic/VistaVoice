@@ -322,8 +322,40 @@ def delete_area(area_id: str, _: str = Depends(require_admin)):
             raise HTTPException(status_code=404, detail="景区不存在")
         docs = rows(conn, "SELECT id, source_file FROM knowledge_doc WHERE area_id = ?",
                     (area_id,))
+        # 显式按依赖顺序清理，避免依赖 SQLite 对多层 ON DELETE CASCADE/SET NULL
+        # 组合的隐式级联（在 Windows + SQLite 3.53 上会报 unable to open database file）。
+        # PostgreSQL 下同样显式删除，行为可预测。
+        conn.execute(
+            """DELETE FROM qa_log_chunk
+               WHERE qa_id IN (SELECT id FROM qa_log WHERE area_id=?)
+                  OR chunk_id IN (SELECT id FROM knowledge_chunk WHERE area_id=?)""",
+            (area_id, area_id))
+        conn.execute(
+            """DELETE FROM feedback
+               WHERE qa_id IN (SELECT id FROM qa_log WHERE area_id=?)""", (area_id,))
+        conn.execute(
+            """DELETE FROM emotion_log
+               WHERE area_id=? OR qa_id IN (SELECT id FROM qa_log WHERE area_id=?)""",
+            (area_id, area_id))
         # 问答日志随景区一并清理，避免“已删除景区”的问题仍出现在全部景区的热词里
         conn.execute("DELETE FROM qa_log WHERE area_id = ?", (area_id,))
+        conn.execute("DELETE FROM proactive_log WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM route_plan WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM knowledge_chunk WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM knowledge_doc WHERE area_id=?", (area_id,))
+        conn.execute(
+            """DELETE FROM performance WHERE attraction_id IN
+               (SELECT id FROM attraction WHERE area_id=?)""", (area_id,))
+        conn.execute("DELETE FROM attraction WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM avatar_config WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM scene_setting WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM area_material WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM area_default_guide WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM visitor_pref WHERE area_id=?", (area_id,))
+        conn.execute(
+            """DELETE FROM scene_switch_log WHERE to_area_id=? OR from_area_id=?""",
+            (area_id, area_id))
+        conn.execute("UPDATE clone_task SET area_id=NULL WHERE area_id=?", (area_id,))
         conn.execute("DELETE FROM scenic_area WHERE id = ?", (area_id,))
 
     upload_dir = Path(get_config().app.upload_dir)

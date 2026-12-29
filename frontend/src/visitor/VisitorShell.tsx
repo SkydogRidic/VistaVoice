@@ -7,6 +7,9 @@ import type { Scene } from '../api/types';
 import { VisitorContext } from './VisitorContext';
 import { useToast } from '../components/Toast';
 import { Brand, Icon } from '../components/Art';
+import { useVisitorAuth } from '../auth/VisitorAuthContext';
+import { VisitorAuthDialog } from './VisitorAuthDialog';
+import { isCapacitorNative } from '../api/http';
 
 const SCENE_KEY = 'xj.scene';
 
@@ -15,6 +18,8 @@ export function VisitorShell() {
   const page = useLocation().pathname.split('/')[2];
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user, logout } = useVisitorAuth();
+  const [authOpen, setAuthOpen] = useState(false);
   const { data: scenes, loading, error, reload } = useApi(() => publicApi.scenes(), []);
   const [sceneId, setSceneId] = useState<string>(() => sessionStorage.getItem(SCENE_KEY) ?? '');
 
@@ -53,7 +58,12 @@ export function VisitorShell() {
 
   return (
     <VisitorContext.Provider value={{ scenes: scenes ?? [], scene, sessionId, setSceneId: switchScene, reloadScenes: reload, scenesLoading: loading }}>
-      <div className="visitor-shell" data-scene={scene?.id} data-page={page}>
+      <div
+        className="visitor-shell"
+        data-scene={scene?.id}
+        data-page={page}
+        data-native={isCapacitorNative() ? 'true' : undefined}
+      >
         <header className="visitor-header">
           <NavLink to="/visitor/welcome" className="brand" aria-label="灵山智游首页">
             <Brand />
@@ -63,8 +73,20 @@ export function VisitorShell() {
             <NavLink to="/visitor/chat"><Icon name="chat"/>智能对话</NavLink>
             <NavLink to="/visitor/route"><Icon name="route"/>路线规划</NavLink>
             <NavLink to="/visitor/locate" className={({ isActive }) => isActive || page === 'poi' ? 'active' : ''}><Icon name="explore"/>探索景点</NavLink>
+            <NavLink to="/visitor/me"><Icon name="user"/>我的</NavLink>
           </nav>
           <div className="header-actions">
+            {user ? (
+              <span className="user-chip">
+                <b>{user.username}</b>
+                <button type="button" className="btn btn-sm btn-ghost"
+                  onClick={() => { void logout().then(() => toast('已退出登录')); }}>退出</button>
+              </span>
+            ) : (
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => setAuthOpen(true)}>
+                登录 / 注册
+              </button>
+            )}
             {scene && <label className="scene-picker">
               <Icon name="pin" size={17}/>{scene.name}<Icon name="down" size={15}/>
               <select value={scene.id} onChange={event => switchScene(event.target.value)} aria-label="切换景区场景">
@@ -72,6 +94,7 @@ export function VisitorShell() {
               </select>
             </label>}
             <NavLink to="/admin/login" className="admin-link" aria-label="管理后台" title="管理后台"><Icon name="user" size={18}/><span>管理后台</span></NavLink>
+            <NavLink to="/settings/server" className="admin-link" aria-label="服务器设置" title="服务器设置"><Icon name="panel" size={18}/><span>服务器</span></NavLink>
           </div>
         </header>
 
@@ -95,6 +118,7 @@ export function VisitorShell() {
         </main>
 
       </div>
+      <VisitorAuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
     </VisitorContext.Provider>
   );
 }

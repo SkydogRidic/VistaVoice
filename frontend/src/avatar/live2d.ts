@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { Live2DModel, type Cubism4InternalModel } from 'pixi-live2d-display/cubism4';
-import { apiBase } from '../api/http';
+import { visitorFetch } from '../api/http';
 import { DEFAULT_AVATAR_PRESET } from './presets';
 import type {
   AvatarSceneContext, AvatarState, DigitalHumanAdapter, Emotion, SpeakPayload,
@@ -314,7 +314,7 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
           try {
             const controller = new AbortController();
             fetchAbort = controller;
-            const response = await fetch(`${apiBase()}/api/public/voice/audio`, {
+            const response = await visitorFetch('/api/public/voice/audio', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({

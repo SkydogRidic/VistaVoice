@@ -1,4 +1,4 @@
-import { apiBase, ApiError, getToken } from './http';
+import { apiBase, ApiError, getDeviceId, getVisitorToken, refreshVisitorAccess } from './http';
 import type { AskDone, AskPayload, Hit } from './types';
 
 export interface SseEvent {
@@ -70,17 +70,24 @@ export async function streamAsk(
   handlers: AskStreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  const token = getToken();
-  const res = await fetch(`${apiBase()}/api/public/ask/stream`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(payload),
-    signal,
-  });
+  const send = () => {
+    const token = getVisitorToken();
+    return fetch(`${apiBase()}/api/public/ask/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        'X-Device-Id': getDeviceId(),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  };
+  let res = await send();
+  if (res.status === 401) {
+    if (await refreshVisitorAccess()) res = await send();
+  }
 
   if (!res.ok || !res.body) {
     let message = `问答服务暂时不可用（${res.status}）`;

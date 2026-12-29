@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify:avatar": "node test/live2d-smoke.mjs"
+    "verify:avatar": "node test/live2d-smoke.mjs",
+    "generate:api": "openapi-typescript ../docs/phase1/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
     "echarts": "^5.5.1",
@@ -25,6 +26,7 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "jsdom": "^25.0.1",
+    "openapi-typescript": "^7.13.0",
     "playwright-core": "^1.49.1",
     "typescript": "^5.7.2",
     "vite": "^5.4.11",

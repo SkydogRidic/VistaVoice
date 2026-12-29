@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""config.yaml 加载。
+"""config.yaml 加载与环境变量覆盖。
 
 沿用 lmam 分支约定：yaml 顶层分组 -> 同名属性，配置集中、代码里不写死路径。
-相对路径以 backend/ 为基准解析。
+相对路径以 backend/ 为基准解析。部署相关的少量关键项（数据库地址、JWT 密钥、
+对外地址、CORS、上传目录、监听地址）允许用环境变量覆盖，改配置不需要改代码。
 """
 from __future__ import annotations
 
@@ -16,9 +17,22 @@ import yaml
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
 DEFAULT_CONFIG_PATH = BASE_DIR / "config.yaml"
+ENV_FILE = BASE_DIR / ".env"
 
 REQUIRED_GROUPS = ("app", "embedding", "retrieval", "llm", "chunking")
 RUNTIME_SETTINGS_NAME = "runtime_settings.json"
+
+# 环境变量 -> (app 分组字段, 解析函数)。VV_ 是正式前缀，XJ_ 保留旧脚本兼容。
+_APP_ENV = (
+    ("host", ("VV_HOST", "XJ_HOST"), str),
+    ("port", ("VV_PORT", "XJ_PORT"), int),
+    ("database_url", ("VV_DATABASE_URL", "XJ_DATABASE_URL"), str),
+    ("secret", ("VV_JWT_SECRET", "XJ_JWT_SECRET"), str),
+    ("public_base_url", ("VV_PUBLIC_BASE_URL", "XJ_PUBLIC_BASE_URL"), str),
+    ("cors_origins", ("VV_CORS_ORIGINS", "XJ_CORS_ORIGINS"), "list"),
+    ("upload_dir", ("VV_UPLOAD_DIR", "XJ_UPLOAD_DIR"), str),
+    ("runtime_dir", ("VV_RUNTIME_DIR", "XJ_RUNTIME_DIR"), str),
+)
 
 
 class Section:
@@ -52,6 +66,8 @@ class Config:
         if hasattr(self, "app"):
             self.app.db_path = resolve(getattr(self.app, "db_path", "data/xiaojuan.db"))
             self.app.upload_dir = resolve(getattr(self.app, "upload_dir", "data/uploads"))
+            runtime_dir = getattr(self.app, "runtime_dir", "")
+            self.app.runtime_dir = resolve(runtime_dir) if runtime_dir else ""
         if hasattr(self, "embedding"):
             self.embedding.bge_model_path = resolve(
                 getattr(self.embedding, "bge_model_path", ""))
@@ -67,6 +83,7 @@ class Config:
 
 
 def load_config(path: str | os.PathLike | None = None) -> Config:
+    _load_dotenv()
     config_path = Path(path or os.environ.get("XJ_CONFIG") or DEFAULT_CONFIG_PATH)
     with open(config_path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
@@ -80,7 +97,49 @@ def load_config(path: str | os.PathLike | None = None) -> Config:
     overrides = _read_runtime_settings(_runtime_path(data))
     if overrides:
         _deep_merge(data, overrides)
+    _apply_env_overrides(data)
     return Config(data)
+
+
+def _load_dotenv(path: Path | None = None) -> None:
+    """加载 backend/.env（或 VV_ENV_FILE）；不覆盖已经存在的真实环境变量。"""
+    if os.environ.get("VV_DISABLE_DOTENV") == "1":
+        return
+    env_path = Path(path or os.environ.get("VV_ENV_FILE") or ENV_FILE)
+    if not env_path.is_file():
+        return
+    try:
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        text = line.strip()
+        if not text or text.startswith("#") or "=" not in text:
+            continue
+        key, value = text.split("=", 1)
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        os.environ[key] = value
+
+
+def _apply_env_overrides(data: dict) -> None:
+    """环境变量优先于 yaml 与运行时覆盖文件（部署时由宿主机注入）。"""
+    app = data.setdefault("app", {})
+    for field, names, parser in _APP_ENV:
+        value = next((os.environ.get(name) for name in names if os.environ.get(name) not in (None, "")), None)
+        if value is None:
+            continue
+        if parser == "list":
+            app[field] = [item.strip() for item in value.split(",") if item.strip()]
+        else:
+            app[field] = parser(value)
+    daily = os.environ.get("VV_TRIAL_DAILY_LIMIT") or os.environ.get("XJ_TRIAL_DAILY_LIMIT")
+    if daily not in (None, ""):
+        data.setdefault("trial", {})["daily_limit"] = int(daily)
 
 
 @lru_cache(maxsize=1)
@@ -91,6 +150,14 @@ def get_config() -> Config:
 def _runtime_path(data: dict) -> Path:
     """运行时覆盖文件与数据库放在一起；测试用临时 XJ_CONFIG 时也随之隔离。"""
     app = data.get("app") or {}
+    # 与其它 VV_* 配置一致：真实环境变量优先于 yaml 里的默认值。
+    runtime = (os.environ.get("VV_RUNTIME_DIR") or os.environ.get("XJ_RUNTIME_DIR")
+               or app.get("runtime_dir") or "")
+    if runtime:
+        runtime_dir = Path(str(runtime))
+        if not runtime_dir.is_absolute():
+            runtime_dir = BASE_DIR / runtime_dir
+        return runtime_dir / RUNTIME_SETTINGS_NAME
     raw = app.get("db_path") or "data/xiaojuan.db"
     db_path = Path(str(raw))
     if not db_path.is_absolute():
@@ -119,7 +186,9 @@ def _deep_merge(target: dict, overrides: dict) -> None:
 def runtime_settings_path() -> Path:
     """当前生效配置对应的 runtime_settings.json 路径。"""
     cfg = get_config()
-    return Path(cfg.app.db_path).parent / RUNTIME_SETTINGS_NAME
+    runtime_dir = getattr(cfg.app, "runtime_dir", "")
+    base = Path(runtime_dir) if runtime_dir else Path(cfg.app.db_path).parent
+    return base / RUNTIME_SETTINGS_NAME
 
 
 def save_runtime_settings(section: str, updates: dict) -> Path:

@@ -5,6 +5,7 @@ import { DigitalHumanStage } from '../avatar/DigitalHumanStage';
 import { useApi } from '../lib/hooks';
 import { publicApi } from '../api/endpoints';
 import { useVisitor } from './VisitorContext';
+import { DEFAULT_AVATAR_PRESET } from '../avatar/presets';
 
 export function Welcome() {
   const { scene } = useVisitor();
@@ -12,6 +13,7 @@ export function Welcome() {
   const { data: attractions } = useApi(() => (scene ? publicApi.attractions(scene.id) : Promise.resolve([])), [scene?.id]);
 
   if (!scene) return null;
+  const guideName = scene.avatar?.name?.trim() || DEFAULT_AVATAR_PRESET.defaultName;
 
   return (
     <div>
@@ -19,7 +21,7 @@ export function Welcome() {
         <div className="welcome-copy">
           <div className="eyebrow">无锡 · 太湖之滨</div>
           <h1>{scene.name}<span className="seal">智游</span></h1>
-          <p>你好，我是你的讲解员{scene.avatar?.name ?? '小娟'}。<br/>
+          <p>你好，我是你的专属讲解员{guideName}。<br/>
             {scene.id === 'nianhuawan' ? '一起逛花街、赏夜景，慢慢走进江南小镇。' : '从九龙灌浴到灵山大佛，沿途的故事讲给你听。'}
           </p>
           <div className="welcome-actions">

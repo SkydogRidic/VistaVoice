@@ -51,6 +51,6 @@ def consume_api_quota(conn: sqlite3.Connection, key_id: int, daily_limit: int) -
         return False
     conn.execute(
         """INSERT INTO api_key_usage (key_id, day, used) VALUES (?, ?, 1)
-           ON CONFLICT(key_id, day) DO UPDATE SET used = used + 1""",
+           ON CONFLICT(key_id, day) DO UPDATE SET used = api_key_usage.used + 1""",
         (key_id, day))
     return True

@@ -7,6 +7,10 @@ python-docx>=1.1
 openpyxl>=3.1
 openai>=1.0
 requests>=2.31
+# PostgreSQL 正式数据库：驱动 + Alembic schema 迁移
+psycopg[binary]>=3.2
+SQLAlchemy>=2.0
+alembic>=1.13
 # 本机按钮录音转写（可选；不装时语音识别不可用，文字问答不受影响）
 faster-whisper>=1.2
 # faster-whisper 1.2.1 调用 av.open(metadata_errors=...)，PyAV 19 已不接受该参数

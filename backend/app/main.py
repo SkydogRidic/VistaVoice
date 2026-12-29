@@ -15,8 +15,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.config import get_config
-from app.db import init_db, session
-from app.routers import admin, admin_ext, ops, public, visitor
+from app.db import database_url, init_db, is_postgres, session
+from app.routers import admin, admin_ext, admin_guests, auth, ops, public, visitor
 from app.security import verify_token
 from app.services import accounts, local_tts_launcher, ratelimit
 from app.services.embedding import embedding_info
@@ -52,13 +52,21 @@ app = FastAPI(
         "景区知识 RAG 数据库与数字人导览后端：问答 / 检索 / 路线 / 讲解 / 情绪 / 报告 / 大屏。\n\n"
         "接口同时支持 `/api/...` 与 `/api/v1/...` 两种路径（SRS 3.1.4 版本化要求）。"
     ),
-    version="0.2.0",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
+def _cors_origins() -> list[str]:
+    raw = getattr(get_config().app, "cors_origins", ["*"])
+    if isinstance(raw, str):
+        raw = [item.strip() for item in raw.split(",") if item.strip()]
+    origins = [str(item).strip() for item in (raw or []) if str(item).strip()]
+    return origins or ["*"]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins(),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -94,6 +102,8 @@ async def admin_audit(request: Request, call_next):
         try:
             identity = verify_token(
                 (request.headers.get("authorization") or "").split(" ", 1)[-1].strip())
+            if identity and identity.get("scope") != "admin":
+                identity = None
             actor = identity["username"] if identity else ""
             role = identity["role"] if identity else ""
             with session() as conn:
@@ -118,6 +128,8 @@ async def api_version_alias(request: Request, call_next):
 
 app.include_router(admin.router)
 app.include_router(admin_ext.router)
+app.include_router(admin_guests.router)
+app.include_router(auth.router)
 app.include_router(ops.router)
 app.include_router(public.router)
 app.include_router(visitor.router)
@@ -125,7 +137,24 @@ app.include_router(visitor.router)
 
 @app.get("/health")
 def health():
-    return {"ok": True, "service": "VistaVoice 后台", "embedding": embedding_info(), "llm": llm_info()}
+    app_cfg = get_config().app
+    database_ok = True
+    try:
+        with session() as conn:
+            conn.execute("SELECT 1").fetchone()
+    except Exception:  # noqa: BLE001 健康检查要返回可诊断结果而不是裸 500
+        logger.exception("健康检查：数据库连接失败")
+        database_ok = False
+    return {
+        "ok": database_ok,
+        "service": "VistaVoice 后台",
+        "version": app.version,
+        "database": "postgresql" if is_postgres(database_url()) else "sqlite",
+        "database_ok": database_ok,
+        "public_base_url": str(getattr(app_cfg, "public_base_url", "") or ""),
+        "embedding": embedding_info(),
+        "llm": llm_info(),
+    }
 
 
 @app.get("/")

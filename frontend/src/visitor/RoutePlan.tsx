@@ -1,5 +1,5 @@
 import { Icon } from '../components/Art';
-import { apiBase } from '../api/http';
+import { visitorFetch } from '../api/http';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { publicApi } from '../api/endpoints';
@@ -8,6 +8,8 @@ import { useVisitor } from './VisitorContext';
 import { useToast } from '../components/Toast';
 import { EmptyState } from '../components/States';
 import { ROUTE_TAGS } from '../lib/format';
+import { useVisitorAuth } from '../auth/VisitorAuthContext';
+import { VisitorAuthDialog } from './VisitorAuthDialog';
 
 const DURATIONS = [90, 120, 180, 300, 480];
 
@@ -21,6 +23,8 @@ export function RoutePlanPage() {
   const { scene } = useVisitor();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useVisitorAuth();
+  const [authOpen, setAuthOpen] = useState(false);
 
   const [duration, setDuration] = useState(180);
   const [pace, setPace] = useState('normal');
@@ -44,6 +48,12 @@ export function RoutePlanPage() {
 
   useEffect(() => {
     if (!playing || !text || !scene) return;
+    if (!user) {
+      setPlaying(false);
+      setAuthOpen(true);
+      toast('登录后才能播放讲解语音', 'info');
+      return;
+    }
     const controller = new AbortController();
     const audio = new Audio();
     let url = '';
@@ -51,7 +61,7 @@ export function RoutePlanPage() {
     async function play() {
       try {
         if (!cachedAudio.current) {
-          const res = await fetch(apiBase() + '/api/public/voice/audio', {
+          const res = await visitorFetch('/api/public/voice/audio', {
             method: 'POST', signal: controller.signal,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ area_id: scene?.id, text }),
@@ -87,7 +97,7 @@ export function RoutePlanPage() {
       audio.pause();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [playing, text, scene?.id, station?.index, toast]);
+  }, [playing, text, scene?.id, station?.index, toast, user?.id]);
 
   const toggleInterest = (tag: string) => {
     setInterests((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]));
@@ -340,6 +350,7 @@ export function RoutePlanPage() {
         </div>
       )}
 
+      <VisitorAuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }

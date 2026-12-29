@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { adminApi } from '../api/endpoints';
+import { useEffect, useState } from 'react';
+import { adminApi, type GuestUserAccount } from '../api/endpoints';
 import type { ApiKey, AuditEntry, SystemUser } from '../api/types';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, Loading } from '../components/States';
@@ -8,7 +8,7 @@ import { useApi } from '../lib/hooks';
 import { formatDate } from '../lib/format';
 import { ROLE_LABELS } from '../auth/AuthContext';
 
-type Tab = 'users' | 'audit' | 'keys';
+type Tab = 'users' | 'guests' | 'trial' | 'audit' | 'keys';
 
 export function System() {
   const [tab, setTab] = useState<Tab>('users');
@@ -18,6 +18,12 @@ export function System() {
         <button type="button" className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>
           用户与角色
         </button>
+        <button type="button" className={tab === 'guests' ? 'active' : ''} onClick={() => setTab('guests')}>
+          游客账号
+        </button>
+        <button type="button" className={tab === 'trial' ? 'active' : ''} onClick={() => setTab('trial')}>
+          试聊额度
+        </button>
         <button type="button" className={tab === 'audit' ? 'active' : ''} onClick={() => setTab('audit')}>
           操作审计
         </button>
@@ -26,8 +32,200 @@ export function System() {
         </button>
       </div>
       {tab === 'users' && <UsersTab />}
+      {tab === 'guests' && <GuestsTab />}
+      {tab === 'trial' && <TrialTab />}
       {tab === 'audit' && <AuditTab />}
       {tab === 'keys' && <KeysTab />}
+    </div>
+  );
+}
+
+function GuestsTab() {
+  const { toast } = useToast();
+  const [input, setInput] = useState('');
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const list = useApi(
+    () => adminApi.guestUsers({ q: query || undefined, status: statusFilter || undefined, limit: 100 }),
+    [query, statusFilter],
+  );
+  const [resetting, setResetting] = useState<GuestUserAccount | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const toggleStatus = async (user: GuestUserAccount) => {
+    try {
+      await adminApi.patchGuestUser(user.id, { status: user.status === 'active' ? 'disabled' : 'active' });
+      toast(user.status === 'active' ? '已禁用该游客账号' : '已启用该游客账号');
+      list.reload();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '操作失败', 'error');
+    }
+  };
+
+  const reset = async () => {
+    if (!resetting) return;
+    setBusy(true);
+    try {
+      await adminApi.resetGuestPassword(resetting.id, newPassword);
+      toast('密码已重置，该账号旧登录态已失效');
+      setResetting(null);
+      setNewPassword('');
+      list.reload();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '重置失败', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const data = list.data;
+  return (
+    <div className="admin-card" style={{ padding: 0 }}>
+      <div className="toolbar" style={{ padding: 14, flexWrap: 'wrap' }}>
+        <h2>游客账号</h2>
+        <span className="grow" />
+        <input className="admin-input" style={{ width: 220 }} value={input}
+          placeholder="搜索用户名或邮箱" onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') setQuery(input.trim()); }} />
+        <button type="button" className="admin-btn" onClick={() => setQuery(input.trim())}>搜索</button>
+        <select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <option value="">全部状态</option>
+          <option value="active">正常</option>
+          <option value="disabled">已禁用</option>
+        </select>
+        {data ? <span className="sub">共 {data.total} 个账号</span> : null}
+      </div>
+      {list.loading ? (
+        <Loading />
+      ) : list.error ? (
+        <ErrorState message={list.error} onRetry={list.reload} />
+      ) : !data?.items.length ? (
+        <EmptyState title="暂无游客账号" />
+      ) : (
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>用户名</th>
+              <th>邮箱</th>
+              <th>状态</th>
+              <th>注册时间</th>
+              <th>最近登录</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((user) => (
+              <tr key={user.id}>
+                <td className="num">{user.id}</td>
+                <td>{user.username}</td>
+                <td>{user.email || '—'}</td>
+                <td>
+                  <span className={`chip ${user.status === 'active' ? '' : 'muted'}`}>
+                    {user.status === 'active' ? '正常' : '已禁用'}
+                  </span>
+                </td>
+                <td>{user.created_at ? formatDate(user.created_at) : '—'}</td>
+                <td>{user.last_login_at ? formatDate(user.last_login_at) : '—'}</td>
+                <td>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button type="button" className="admin-btn admin-btn-sm" onClick={() => void toggleStatus(user)}>
+                      {user.status === 'active' ? '禁用' : '启用'}
+                    </button>
+                    <button type="button" className="admin-btn admin-btn-sm"
+                      onClick={() => { setResetting(user); setNewPassword(''); }}>
+                      重置密码
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <Modal
+        open={!!resetting}
+        title="重置游客密码"
+        sub={resetting?.username}
+        onClose={() => setResetting(null)}
+        actions={
+          <>
+            <button type="button" className="admin-btn" onClick={() => setResetting(null)}>取消</button>
+            <button type="button" className="admin-btn primary" disabled={busy || newPassword.length < 8}
+              onClick={() => void reset()}>
+              {busy ? '重置中…' : '确认重置'}
+            </button>
+          </>
+        }
+      >
+        <div>
+          <label className="admin-label">新密码（至少 8 位）</label>
+          <input className="admin-input" type="password" value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)} />
+          <p className="sub" style={{ marginTop: 8 }}>重置后该账号所有已签发的访问令牌与刷新令牌立即失效。</p>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+function TrialTab() {
+  const { toast } = useToast();
+  const setting = useApi(() => adminApi.trialSetting(), []);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (setting.data) setValue(String(setting.data.daily_limit));
+  }, [setting.data]);
+
+  const save = async () => {
+    const limit = Number(value);
+    if (!Number.isInteger(limit) || limit < 0 || limit > 100000) {
+      toast('请输入 0–100000 的整数', 'error');
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminApi.patchTrialSetting(limit);
+      toast('试聊额度已保存，新请求立即生效');
+      setting.reload();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="admin-card" style={{ maxWidth: 680 }}>
+      <h2>未登录游客每日文字试聊额度</h2>
+      <p className="sub">
+        同一设备（APP 内持久化设备号）+ 同一 IP + 同一自然日共享额度。默认 3 条；登录游客不受限制。
+        修改后对新请求立即生效。
+      </p>
+      {setting.loading ? (
+        <Loading />
+      ) : setting.error ? (
+        <ErrorState message={setting.error} onRetry={setting.reload} />
+      ) : (
+        <>
+          <div className="field" style={{ marginTop: 16 }}>
+            <label className="admin-label" htmlFor="trial-daily-limit">每日额度（条）</label>
+            <input id="trial-daily-limit" className="admin-input" type="number" min={0} max={100000}
+              value={value} onChange={(event) => setValue(event.target.value)} style={{ maxWidth: 220 }} />
+          </div>
+          <p className="sub">
+            当前来源：{setting.data?.source === 'database' ? '管理后台覆盖值' : '配置文件默认值'}
+            {setting.data?.updated_at ? ` · 最近修改 ${formatDate(setting.data.updated_at)}` : ''}
+            {setting.data?.updated_by ? ` · ${setting.data.updated_by}` : ''}
+          </p>
+          <button type="button" className="admin-btn primary" disabled={busy}
+            onClick={() => void save()}>
+            {busy ? '保存中…' : '保存额度'}
+          </button>
+        </>
+      )}
     </div>
   );
 }

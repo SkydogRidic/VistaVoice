@@ -13,12 +13,14 @@ import sqlite3
 import time
 import uuid
 
-from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.db import connect, rows, session
+from app.security import optional_visitor, require_visitor
 from app.services import asr, chat, emotion as emotion_service, ratelimit, safety
+from app.services import trial as trial_service
 from app.services.llm import cited_nothing, generate_answer
 from app.services.retrieval import retrieve_for_answer, search
 
@@ -105,6 +107,27 @@ def _public_hits(hits: list[dict]) -> list[dict]:
 
 def _resolve_session(value: str | None) -> str:
     return value or uuid.uuid4().hex
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
+def _enforce_trial_quota(request: Request, visitor: dict | None,
+                         x_device_id: str | None) -> dict | None:
+    """匿名文字问答按设备+IP+自然日计数；登录游客与 API Key 接入不计入。"""
+    if visitor or request.headers.get("x-api-key", "").strip():
+        return None
+    with session() as conn:
+        quota = trial_service.consume(
+            conn, trial_service.device_id(x_device_id), _client_ip(request))
+    if not quota["allowed"]:
+        raise HTTPException(
+            status_code=429,
+            detail="今日匿名试聊额度已用完，请登录后继续",
+            headers={"X-Trial-Limit": str(quota["limit"]),
+                     "X-Trial-Remaining": str(quota["remaining"])})
+    return quota
 
 
 def _sse(event: str, data: dict) -> str:
@@ -201,7 +224,12 @@ def public_search(body: SearchIn, request: Request):
 
 
 @router.post("/ask")
-def public_ask(body: AskIn, request: Request):
+def public_ask(body: AskIn, request: Request,
+               visitor: dict | None = Depends(optional_visitor),
+               x_device_id: str | None = Header(default=None, alias="X-Device-Id")):
+    with session() as conn:
+        _check_area(conn, body.area_id)
+    quota = _enforce_trial_quota(request, visitor, x_device_id)
     with session() as conn:
         area = _check_area(conn, body.area_id)
         started = time.perf_counter()
@@ -223,7 +251,7 @@ def public_ask(body: AskIn, request: Request):
         emotion_service.log_emotion(
             conn, area_id=body.area_id, qa_id=qa_id, session_id="",
             emotion=emotion, text=body.q)
-        return {
+        result = {
             "qa_id": qa_id,
             "area": area,
             "answer": answer,
@@ -242,15 +270,23 @@ def public_ask(body: AskIn, request: Request):
             "ai_generated": True,
             "disclaimer": safety.AI_LABEL,
         }
+        if quota is not None:
+            result["trial_quota"] = quota
+        return result
 
 
 @router.post("/ask/stream")
-def public_ask_stream(body: ChatIn, request: Request):
+def public_ask_stream(body: ChatIn, request: Request,
+                      visitor: dict | None = Depends(optional_visitor),
+                      x_device_id: str | None = Header(default=None, alias="X-Device-Id")):
     """多轮对话（SSE）。事件依次是：meta → search* → delta* → done，出错时以 error 收尾。
 
     与 /ask 的区别：查不查、查什么由模型看了上下文再定（services/chat.py），
     所以“来源”要到 done 才知道，不像 /ask 那样一开始就定下来。
     """
+    with session() as conn:
+        _check_area(conn, body.area_id)
+    quota = _enforce_trial_quota(request, visitor, x_device_id)
     with session() as conn:
         area = _check_area(conn, body.area_id)
         started = time.perf_counter()
@@ -279,7 +315,8 @@ def public_ask_stream(body: ChatIn, request: Request):
 
     if not guard["safe"]:
         def guarded_stream():
-            yield _sse("meta", {"qa_id": qa_id, "session_id": session_id})
+            meta = {"qa_id": qa_id, "session_id": session_id}
+            yield _sse("meta", meta)
             yield _sse("delta", {"text": guard["answer"]})
             yield _sse("done", {
                 "qa_id": qa_id, "session_id": session_id, "answer": guard["answer"],
@@ -399,7 +436,8 @@ def update_satisfied(qa_id: int, body: SatisfiedIn):
 
 
 @router.post("/asr/transcribe")
-async def transcribe_audio(file: UploadFile = File(...)):
+async def transcribe_audio(file: UploadFile = File(...),
+                           _: dict = Depends(require_visitor)):
     """按钮录音 → 本机 faster-whisper → 中文文本。音频不上传云端。"""
     if not asr.status()["enabled"]:
         raise HTTPException(status_code=503, detail="本机语音识别未启用")
@@ -410,3 +448,19 @@ async def transcribe_audio(file: UploadFile = File(...)):
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
+
+
+@router.get("/trial/quota")
+def trial_quota(request: Request,
+                visitor: dict | None = Depends(optional_visitor),
+                x_device_id: str | None = Header(default=None, alias="X-Device-Id")):
+    """当前匿名设备今日剩余额度；登录游客不受此额度限制。"""
+    if visitor:
+        return {
+            "logged_in": True, "limited": False, "day": "",
+            "limit": None, "used": 0, "remaining": None, "requires_login": False,
+        }
+    with session() as conn:
+        data = trial_service.status(
+            conn, trial_service.device_id(x_device_id), _client_ip(request))
+    return {**data, "logged_in": False}

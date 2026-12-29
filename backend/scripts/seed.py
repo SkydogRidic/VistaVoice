@@ -19,6 +19,7 @@ sys.path.insert(0, ROOT)
 from app.config import get_config  # noqa: E402
 from app.db import init_db, session  # noqa: E402
 from app.services.importers import seed_all  # noqa: E402
+from app.services.catalog import map_legacy_materials  # noqa: E402
 
 
 def main() -> int:
@@ -47,6 +48,7 @@ def main() -> int:
         report = seed_all(
             conn, package_dir, max_chars=max_chars,
             pair=bool(getattr(cfg.chunking, "pair_sentences", True)))
+        report["catalog"] = map_legacy_materials(conn)
 
     print(json.dumps(report, ensure_ascii=False, indent=2))
     if report.get("skipped"):

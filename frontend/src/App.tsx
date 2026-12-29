@@ -9,7 +9,10 @@ import { Chat } from './visitor/Chat';
 import { RoutePlanPage as RoutePlan } from './visitor/RoutePlan';
 import { Locate } from './visitor/Locate';
 import { Attraction } from './visitor/Attraction';
+import { Me } from './visitor/Me';
 import { EntryPage } from './EntryPage';
+import { ServerSettingsPage } from './components/ServerSettings';
+import { isCapacitorNative } from './api/http';
 
 const Dashboard = lazy(() => import('./admin/Dashboard').then(m => ({ default: m.Dashboard })));
 const Knowledge = lazy(() => import('./admin/Knowledge').then(m => ({ default: m.Knowledge })));
@@ -33,11 +36,17 @@ function NotFound() {
   );
 }
 
+/** Android 游客壳直接进入游客端；浏览器入口页仍保留管理端/服务器设置入口。 */
+function RootEntry() {
+  return isCapacitorNative() ? <Navigate to="/visitor/welcome" replace /> : <EntryPage />;
+}
+
 export function App() {
   return (
     <Suspense fallback={<div role="status" style={{ padding: 32 }}>正在加载页面…</div>}>
       <Routes>
-        <Route path="/" element={<EntryPage />} />
+        <Route path="/" element={<RootEntry />} />
+        <Route path="/settings/server" element={<ServerSettingsPage />} />
         {/* 旧书签：游客端联调台已收进管理端「数字人」页。 */}
         <Route path="/visitor/avatar-lab" element={<Navigate to="/admin/avatar" replace />} />
 
@@ -47,6 +56,7 @@ export function App() {
           <Route path="chat" element={<Chat />} />
           <Route path="route" element={<RoutePlan />} />
           <Route path="locate" element={<Locate />} />
+          <Route path="me" element={<Me />} />
           <Route path="poi/:attractionId" element={<Attraction />} />
         </Route>
 
