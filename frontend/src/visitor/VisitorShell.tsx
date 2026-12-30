@@ -20,6 +20,7 @@ export function VisitorShell() {
   const { toast } = useToast();
   const { user, logout } = useVisitorAuth();
   const [authOpen, setAuthOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const { data: scenes, loading, error, reload } = useApi(() => publicApi.scenes(), []);
   const [sceneId, setSceneId] = useState<string>(() => sessionStorage.getItem(SCENE_KEY) ?? '');
 
@@ -38,6 +39,55 @@ export function VisitorShell() {
     [scenes, sceneId],
   );
   useEffect(() => { window.scrollTo(0, 0); }, [page, scene?.id]);
+
+  // 仅 Android 原生壳：输入法弹出时隐藏底部导航，避免键盘、底栏和输入框互相挤压。
+  useEffect(() => {
+    if (!isCapacitorNative()) return;
+    let baseline = window.innerHeight;
+    let composerFocused = false;
+    let orientationTimer = 0;
+    const isComposer = (target: EventTarget | null) => (
+      target instanceof Element && target.matches('.composer textarea')
+    );
+    const update = () => {
+      const visible = window.visualViewport?.height ?? window.innerHeight;
+      baseline = Math.max(baseline, visible);
+      setKeyboardOpen(composerFocused && baseline - visible > 120);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (!isComposer(event.target)) return;
+      composerFocused = true;
+      baseline = Math.max(baseline, window.innerHeight);
+      update();
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (!isComposer(event.target)) return;
+      composerFocused = false;
+      update();
+    };
+    const onResize = () => update();
+    const onOrientationChange = () => {
+      window.clearTimeout(orientationTimer);
+      // 等旋转后的视口尺寸稳定，避免把横竖屏高度差误判成输入法。
+      orientationTimer = window.setTimeout(() => {
+        baseline = window.visualViewport?.height ?? window.innerHeight;
+        update();
+      }, 250);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onOrientationChange);
+    window.visualViewport?.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientationChange);
+      window.visualViewport?.removeEventListener('resize', onResize);
+      window.clearTimeout(orientationTimer);
+    };
+  }, []);
 
   const sessionId = useSessionId(scene?.id ?? null);
 
@@ -63,6 +113,7 @@ export function VisitorShell() {
         data-scene={scene?.id}
         data-page={page}
         data-native={isCapacitorNative() ? 'true' : undefined}
+        data-keyboard-open={keyboardOpen ? 'true' : undefined}
       >
         <header className="visitor-header">
           <NavLink to="/visitor/welcome" className="brand" aria-label="灵山智游首页">

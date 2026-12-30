@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:4174';
 const API = process.env.API_URL ?? 'http://127.0.0.1:8765';
@@ -73,7 +73,7 @@ async function main() {
   // 从底部导航进入「我的」，先检查登录弹窗字段与按钮不重叠
   await page.getByRole('link', { name: '我的', exact: true }).click();
   await page.waitForURL('**/visitor/me', { timeout: 10000 });
-  await expectText('查看账号信息并更换头像', 'me guest page');
+  await expectText('上传自己的头像照片', 'me guest page');
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.waitForSelector('.visitor-auth-form', { timeout: 10000 });
   const loginLayout = await page.evaluate(() => {
@@ -144,6 +144,38 @@ async function main() {
     failures.push('avatar choice not persisted after reload');
   }
 
+  // 自行上传头像照片：压缩后保存，刷新仍保留；可恢复为景区头像
+  const uploadedPhoto = readFileSync(new URL('../public/art/ling.webp', import.meta.url));
+  await page.setInputFiles('.me-avatar-file', {
+    name: 'my-avatar.webp',
+    mimeType: 'image/webp',
+    buffer: uploadedPhoto,
+  });
+  await page.waitForFunction(() => (
+    document.querySelector('.me-avatar')?.getAttribute('src')?.startsWith('data:image/jpeg;base64,')
+  ), null, { timeout: 15000 });
+  const storedAvatar = await page.evaluate(() => {
+    const user = JSON.parse(localStorage.getItem('vv.visitor.user') || '{}');
+    return localStorage.getItem(`vv.visitor.avatar.${user.id}`);
+  });
+  if (!storedAvatar?.includes('"kind":"custom"') || !storedAvatar.includes('data:image/jpeg')) {
+    failures.push('uploaded avatar was not persisted as a custom image');
+  }
+  if (await page.locator('.me-avatar-option.active').count()) {
+    failures.push('preset avatar should not stay selected after uploading a photo');
+  }
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction((name) => document.body.innerText.includes(name), username, { timeout: 15000 });
+  if (!(await page.locator('.me-avatar').getAttribute('src'))?.startsWith('data:image/jpeg;base64,')) {
+    failures.push('uploaded avatar did not persist after reload');
+  }
+  await expectText('正在使用我的照片', 'custom avatar state');
+  await page.screenshot({ path: `${SHOT}/03b-me-avatar-uploaded.png` });
+  await page.getByRole('button', { name: '选择灵山头像' }).click();
+  if (!(await page.locator('.me-avatar').getAttribute('src'))?.includes('/art/ling.webp')) {
+    failures.push('could not switch back from uploaded photo to a preset avatar');
+  }
+
   // 登录后进入对话，不再显示匿名额度
   await page.getByRole('link', { name: '智能对话', exact: true }).click();
   await page.waitForSelector('textarea[placeholder*="想问"]', { timeout: 15000 });
@@ -171,6 +203,71 @@ async function main() {
   await page.getByRole('button', { name: '试聊额度' }).click();
   await page.waitForFunction(() => document.body.innerText.includes('每日额度'), null, { timeout: 15000 });
   await page.screenshot({ path: `${SHOT}/07-admin-trial.png` });
+
+  // 原生壳 + 输入法弹出：可视高度从 770px 降到 480px / 330px 时仍保持单列聊天并隐藏底部导航
+  const nativeContext = await browser.newContext({
+    viewport: { width: 360, height: 770 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 3,
+  });
+  await nativeContext.addInitScript((apiBase) => {
+    window.Capacitor = { isNativePlatform: () => true };
+    try { localStorage.setItem('vv.api.base', apiBase); } catch {}
+  }, API);
+  const nativePage = await nativeContext.newPage();
+  nativePage.on('pageerror', (err) => errors.push(`native pageerror: ${err.message}`));
+  nativePage.on('console', (msg) => { if (msg.type() === 'error') errors.push(`native console: ${msg.text()}`); });
+  await nativePage.goto(`${BASE}/visitor/chat`, { waitUntil: 'networkidle' });
+  await nativePage.waitForSelector('textarea[aria-label="输入问题"]', { timeout: 20000 });
+  if ((await nativePage.locator('.visitor-shell').getAttribute('data-native')) !== 'true') {
+    failures.push('native shell did not mark data-native');
+  }
+  await nativePage.locator('textarea[aria-label="输入问题"]').focus();
+  for (const height of [480, 330]) {
+    await nativePage.setViewportSize({ width: 360, height });
+    await nativePage.waitForFunction(() => (
+      document.querySelector('.visitor-shell')?.getAttribute('data-keyboard-open') === 'true'
+    ), null, { timeout: 5000 });
+    const compact = await nativePage.evaluate(() => {
+      const grid = document.querySelector('.chat-grid');
+      const panel = document.querySelector('.chat-panel')?.getBoundingClientRect();
+      const composer = document.querySelector('.composer')?.getBoundingClientRect();
+      const nav = document.querySelector('.visitor-nav');
+      return {
+        columns: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
+        rows: grid ? getComputedStyle(grid).gridTemplateRows.split(' ').length : 0,
+        panelLeft: panel?.left ?? -1,
+        panelRight: panel?.right ?? -1,
+        panelWidth: panel?.width ?? 0,
+        composerBottom: composer?.bottom ?? 0,
+        navDisplay: nav ? getComputedStyle(nav).display : 'missing',
+        innerWidth,
+        innerHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+    if (compact.columns !== 1) failures.push(`keyboard ${height}px: chat grid should stay single-column, got ${compact.columns}`);
+    if (compact.rows !== 1) failures.push(`keyboard ${height}px: chat panel should take the full grid row, got ${compact.rows}`);
+    if (compact.panelWidth < 350 || compact.panelLeft > 2 || compact.panelRight > 361) {
+      failures.push(`keyboard ${height}px: chat panel geometry is broken: ${JSON.stringify(compact)}`);
+    }
+    if (compact.composerBottom > height + 1) failures.push(`keyboard ${height}px: composer is below the viewport`);
+    if (compact.navDisplay !== 'none') failures.push(`keyboard ${height}px: bottom nav should be hidden`);
+    if (compact.scrollWidth > compact.innerWidth + 1) failures.push(`keyboard ${height}px: horizontal overflow detected`);
+    if (height === 480) await nativePage.screenshot({ path: `${SHOT}/08-chat-keyboard-480.png` });
+  }
+  await nativePage.setViewportSize({ width: 360, height: 770 });
+  await nativePage.waitForFunction(() => (
+    document.querySelector('.visitor-shell')?.getAttribute('data-keyboard-open') === null
+  ), null, { timeout: 5000 });
+  if ((await nativePage.locator('.visitor-shell').getAttribute('data-native')) !== 'true') {
+    failures.push('native shell lost data-native after closing the keyboard');
+  }
+  if (await nativePage.locator('.visitor-nav').evaluate((el) => getComputedStyle(el).display === 'none')) {
+    failures.push('bottom nav did not return after the keyboard closed');
+  }
+  await nativeContext.close();
 
   await browser.close();
   console.log(JSON.stringify({ failures, errors }, null, 2));

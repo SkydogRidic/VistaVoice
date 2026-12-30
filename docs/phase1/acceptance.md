@@ -28,10 +28,12 @@ $env:VV_TEST_PG_URL = "postgresql://vistavoice:vistavoice@127.0.0.1:5432/vistavo
 
 - SQLite：`173 passed, 2 skipped`（PostgreSQL 专属测试按环境变量跳过）；
 - PostgreSQL：设置 `VV_TEST_PG_URL` 后 `175 passed`（含真实 PostgreSQL 的账号/并发/兼容层测试）；
-- 前端：`typecheck` 通过，Vitest 22 项通过，Vite 构建通过；
+- 前端：`typecheck` 通过，Vitest 27 项通过，Vite 构建通过；
 - 浏览器 UI 冒烟：Edge headless 运行 `frontend/test/phase1-ui-check.mjs` 通过（430px 移动视口：
-  页眉与悬浮标签隐藏、首页新问候文案、底部 5 项导航、「我的」页游客注册登录与头像持久化、
-  登录弹窗控件不重叠、匿名额度提示消失；另含服务器健康检查、管理端游客账号搜索与试聊额度页），
+  页眉与悬浮标签隐藏、首页新问候文案、底部 5 项导航、「我的」页游客注册登录、景区头像与
+  自行上传照片（压缩后刷新保持）、登录弹窗控件不重叠、匿名额度提示消失；另含原生壳模拟
+  （360px 宽，可视高度 480/330px）下聊天保持单列、收起数字人/底栏，以及服务器健康检查、
+  管理端游客账号搜索与试聊额度页），
   无 console/page error；
 - APP 壳：Android debug APK 与 Tauri NSIS 调试安装包均实际构建成功（见
   [app-shells.md](./app-shells.md)）；
@@ -40,7 +42,9 @@ $env:VV_TEST_PG_URL = "postgresql://vistavoice:vistavoice@127.0.0.1:5432/vistavo
   [android-test-report.md](./android-test-report.md)；
 - Android 游客端改版真机复验（2026-12-30）：原生壳内页眉/logo/管理端与服务器入口隐藏，
   底部「我的」支持登录、查看账号信息与换头像（重启保持），登录弹窗字段/按钮间距 14–16px，
-  数字人标签隐藏；横竖屏均保持底部导航；
+  数字人标签隐藏；横竖屏均保持底部导航；输入法弹起后保持单列并收起数字人/底栏（该项与
+  自行上传头像照片在 Edge headless 原生壳模拟中复验，设备本次未连接，真机键盘/系统相册
+  选择待补测）；
 - 迁移演练：本地演示库 `xiaojuan.db` 迁移到 PostgreSQL，74 个抽样字段核对 0 不一致，
   重复执行插入 0 行；报告见 [migration-report.json](./migration-report.json)。
 
