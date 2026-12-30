@@ -10,6 +10,7 @@
 | PR 标题 | `feat: 完成第二阶段景区素材、我的导游、Live2D 与文本对话` |
 | 变更基线 | `main` @ `c0b40eb` |
 | 关联路线图 | [feature-roadmap.md](../feature-roadmap.md) 第二阶段（第 7–14 项） |
+| 关联 PR | [#11](https://github.com/SkydogRidic/VistaVoice/pull/11) |
 
 ## 1. 背景与目标
 
