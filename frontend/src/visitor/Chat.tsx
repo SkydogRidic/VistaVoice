@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { publicApi, type TrialQuota } from '../api/endpoints';
 import { ApiError } from '../api/http';
 import { streamAsk } from '../api/sse';
+import { isOnline } from '../lib/netState';
 import type {
   AskDone, ChatHistoryItem, ChatHistoryTurn, ChunkDetail, Citation, Hit,
 } from '../api/types';
@@ -363,6 +364,10 @@ export function Chat() {
   const send = async (raw: string) => {
     const question = raw.trim();
     if (!question || !scene || !sessionId || busy) return;
+    if (!isOnline()) {
+      toast('需要联网才能使用 AI 对话，当前为离线模式；已缓存的景区资料仍可查看。', 'info');
+      return;
+    }
     setSpeakRequest(null);
     lastQuestionRef.current = question;
     pendingSpeechMsgRef.current = null;
@@ -475,7 +480,7 @@ export function Chat() {
     setStageState('idle');
     setBusy(false);
     toast(
-      message && /自动播放|登录|声线|合成|忙|超时/.test(message)
+      message && /自动播放|登录|声线|合成|忙|超时|联网|服务器/.test(message)
         ? message
         : '暂时无法播放语音，可以先看文字讲解。',
       'error',
@@ -515,6 +520,10 @@ export function Chat() {
     }
     if (!hasVoice) {
       toast('当前景区还没有可用的声线，暂时只能查看文字讲解', 'info');
+      return;
+    }
+    if (!isOnline()) {
+      toast('讲解语音需要联网合成，当前为离线模式，可以先看文字讲解。', 'info');
       return;
     }
     pendingSpeechMsgRef.current = null;
@@ -620,6 +629,10 @@ export function Chat() {
     if (!user) {
       setAuthOpen(true);
       toast('登录后才能使用语音提问', 'info');
+      return;
+    }
+    if (!isOnline()) {
+      toast('语音提问需要联网：录音上传服务器识别与回答，离线时请改用已缓存资料。', 'info');
       return;
     }
     clearMicPreview();

@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { canAccess, ROLE_LABELS, useAuth, type Section } from '../auth/AuthContext';
 import { useTheme } from '../lib/theme';
+import { apiBase, checkServer } from '../api/http';
+import { markNetworkFailure, markNetworkSuccess, useNetworkState } from '../lib/netState';
 
 const NAV: { section: Section; path: string; label: string; icon: IconName }[] = [
   { section: 'dashboard', path: '/admin/dashboard', label: '运营总览', icon: 'grid' },
@@ -38,6 +40,9 @@ export function AdminLayout() {
   const location = useLocation();
   const [compact, setCompact] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [netRetrying, setNetRetrying] = useState(false);
+  const [netMessage, setNetMessage] = useState('');
+  const net = useNetworkState();
   useEffect(() => setMenu(false), [location.pathname]);
   useEffect(() => {
     if (!menu) return;
@@ -54,6 +59,22 @@ export function AdminLayout() {
   const signOut = () => {
     logout();
     navigate('/admin/login', { replace: true });
+  };
+
+  const retryNetwork = async () => {
+    setNetRetrying(true);
+    setNetMessage('');
+    try {
+      await checkServer(apiBase());
+      markNetworkSuccess();
+      // 网络恢复后重新加载当前页：AuthContext 会重新校验会话，各页面重新拉取数据。
+      window.location.reload();
+    } catch (err) {
+      markNetworkFailure();
+      setNetMessage(err instanceof Error ? err.message : '仍然无法连接服务器');
+    } finally {
+      setNetRetrying(false);
+    }
   };
 
   return (
@@ -98,6 +119,17 @@ export function AdminLayout() {
             退出
           </button>
         </header>
+        {!net.online ? (
+          <div className="admin-net-banner" role="status" data-testid="admin-offline-banner">
+            <span>
+              无法连接服务器（网络不可用或服务器已停机）。{netMessage || '已保留当前登录状态，恢复后点击重试即可继续。'}
+            </span>
+            <button type="button" className="admin-btn admin-btn-sm" disabled={netRetrying}
+              onClick={() => { void retryNetwork(); }}>
+              {netRetrying ? '检测中…' : '重试连接'}
+            </button>
+          </div>
+        ) : null}
         <div className="admin-content">
           {allowed ? (
             <Outlet />

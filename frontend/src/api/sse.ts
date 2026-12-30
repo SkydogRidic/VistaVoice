@@ -1,4 +1,5 @@
 import { apiBase, ApiError, getDeviceId, getVisitorToken, refreshVisitorAccess } from './http';
+import { markNetworkFailure, markNetworkSuccess, networkErrorMessage } from '../lib/netState';
 import type { AskDone, AskPayload, Hit } from './types';
 
 export interface SseEvent {
@@ -82,6 +83,13 @@ export async function streamAsk(
       },
       body: JSON.stringify(payload),
       signal,
+    }).then((response) => {
+      markNetworkSuccess();
+      return response;
+    }).catch((error: unknown) => {
+      if ((error as Error)?.name === 'AbortError') throw error;
+      markNetworkFailure();
+      throw new ApiError(0, networkErrorMessage());
     });
   };
   let res = await send();

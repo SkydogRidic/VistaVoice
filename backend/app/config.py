@@ -141,6 +141,29 @@ def _apply_env_overrides(data: dict) -> None:
     if daily not in (None, ""):
         data.setdefault("trial", {})["daily_limit"] = int(daily)
 
+    # 第四阶段部署：少量开关允许用环境变量覆盖，不必改 config.yaml。
+    # 例如生产 Compose 中 API 与独立 worker 分进程运行：
+    #   API 服务设 VV_IMPORT_WORKER=0，worker 服务运行 `python -m app.worker`。
+    text_bools = {
+        "VV_IMPORT_WORKER": ("imports", "worker_enabled"),
+        "VV_IMPORTS_WORKER_ENABLED": ("imports", "worker_enabled"),
+        "VV_ASR_ENABLED": ("asr", "enabled"),
+    }
+    for name, (group, field) in text_bools.items():
+        value = os.environ.get(name)
+        if value not in (None, ""):
+            data.setdefault(group, {})[field] = _as_bool(value)
+    provider = os.environ.get("VV_VOICE_PROVIDER")
+    if provider not in (None, ""):
+        data.setdefault("voice", {})["provider"] = provider.strip()
+    asr_model = os.environ.get("VV_ASR_MODEL_PATH")
+    if asr_model not in (None, ""):
+        data.setdefault("asr", {})["model_path"] = asr_model.strip()
+
+
+def _as_bool(value: str) -> bool:
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
 
 @lru_cache(maxsize=1)
 def get_config() -> Config:

@@ -10,6 +10,7 @@ import { EmptyState } from '../components/States';
 import { ROUTE_TAGS } from '../lib/format';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
+import { isOnline } from '../lib/netState';
 
 const DURATIONS = [90, 120, 180, 300, 480];
 
@@ -75,6 +76,11 @@ export function RoutePlanPage() {
       setPlaying(false);
       setAuthOpen(true);
       toast('登录后才能播放讲解语音', 'info');
+      return;
+    }
+    if (!isOnline()) {
+      setPlaying(false);
+      toast('讲解语音需要联网合成，当前离线，你可以先阅读下方讲解词。', 'info');
       return;
     }
     const controller = new AbortController();

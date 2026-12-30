@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { adminApi } from '../api/endpoints';
-import { clearAuth, getStoredUser, getToken, storeAuth } from '../api/http';
+import { ApiError, clearAuth, getStoredUser, getToken, storeAuth } from '../api/http';
 
 export type Section = 'dashboard' | 'knowledge' | 'imports' | 'scenic' | 'avatar' | 'voices' | 'models' | 'skills' | 'reports' | 'screen' | 'system';
 
@@ -59,8 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         storeAuth(token, null, { user: me.user, role: me.role });
         setState({ user: me.user, role: me.role, ready: true });
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (!alive) return;
+        if (err instanceof ApiError && err.status === 0) {
+          // 服务器暂时不可达：保留会话，页面会展示可读的网络错误并允许重试；
+          // 只有令牌被服务器明确拒绝时才退出登录。
+          setState((prev) => ({ ...prev, ready: true }));
+          return;
+        }
         clearAuth();
         setState({ user: null, role: null, ready: true });
       });

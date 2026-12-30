@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { guestApi } from '../api/endpoints';
 import {
-  clearVisitorAuth, getStoredVisitorUser, getVisitorRefreshToken, getVisitorToken,
+  ApiError, clearVisitorAuth, getStoredVisitorUser, getVisitorRefreshToken, getVisitorToken,
   hasApiBase, storeVisitorAuth, type VisitorUser,
 } from '../api/http';
 
@@ -36,8 +36,14 @@ export function VisitorAuthProvider({ children }: { children: ReactNode }) {
         setUser(me);
         setReady(true);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (!alive) return;
+        // 断网/服务器暂时不可达时保留本机登录态（离线仍可看缓存资料）；
+        // 只有服务器明确拒绝令牌（401/403）才清除登录。
+        if (err instanceof ApiError && err.status === 0) {
+          setReady(true);
+          return;
+        }
         clearVisitorAuth();
         setUser(null);
         setReady(true);

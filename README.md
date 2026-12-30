@@ -298,6 +298,37 @@ Phase 3 (roadmap items 15–21) is documented in [docs/phase3/](./docs/phase3/):
 
 Visitor app: **Route planning** lists recent routes so narration can be resumed; **Explore** picks the current route from that list for route-based location and shows recent locate records (synced across devices for signed-in guests). Voice questions upload audio to server-side ASR; chat answers and route narration use `/api/public/voice/answer` with the visitor's active My-Guide voice and drive Live2D lip sync. The admin app adds **资料导入** (`/admin/imports`): choose an area and upload `.docx/.xlsx/.csv/.md/.txt` or a text-layer `.pdf`; a background worker calls the server-configured LLM to draft knowledge chunks, attractions and performances; admins edit, split, merge, discard and explicitly publish. Publishing writes to the knowledge base/attractions/performances and embeds chunks in one transaction, rolls back on failure, and is idempotent. Manual knowledge uploads and the behaviour-XLSX entry remain unchanged. New dependency: `pypdf>=4.0`. New config keys `voice.*` (answer length/timeouts/retries/F5 queue) and `imports.*` (file limit/segments/worker) are in `backend/config.yaml`. Startup is unchanged; PostgreSQL runs migration `0003` automatically and old SQLite databases add the new columns/tables on startup.
 
+## Phase 4: offline mode, desktop adaptation, packaging, deployment and v1 acceptance
+
+Phase 4 (roadmap items 22–27) is documented in [docs/phase4/](./docs/phase4/):
+
+- **[offline.md](./docs/phase4/offline.md)** — online-first visitor cache (scenes/catalog/guide options/attraction details/account guide config/background images), offline banner and "requires network" guards for AI chat and voice, automatic refresh on reconnect, cache stats/clear in **My**; no caching of AI/voice, no local models.
+- **[desktop.md](./docs/phase4/desktop.md)** — admin layout for 100%–150% DPI and the 880×560 minimum window, unreachable-server banner with session retention.
+- **[packaging.md](./docs/phase4/packaging.md)** — branded Android icons/splash, debug (LAN HTTP allowed) and release (HTTPS required, signed) APKs, Windows NSIS installer (per-user, embedded WebView2 bootstrapper), build/install steps.
+- **[deployment.md](./docs/phase4/deployment.md)** — Windows/LAN launcher `deploy\dev\start-lan.ps1`; production `deploy/prod/docker-compose.yml` (PostgreSQL → migrate → api + separate import worker → nginx same-origin web, optional Caddy HTTPS), environment variables, backup/restore and local-to-cloud migration.
+- **[contracts.md](./docs/phase4/contracts.md)** — API 0.5.0 with no path/request/response changes (118 paths), new deployment environment variables and offline cache keys; machine-readable [openapi.json](./docs/phase4/openapi.json).
+- **[acceptance.md](./docs/phase4/acceptance.md)** and **[e2e-checklist.md](./docs/phase4/e2e-checklist.md)** — automation/build/deployment records and the v1 end-to-end checklist (including items that still require a real Android device, real domain/HTTPS or real credentials).
+
+Quick commands:
+
+```powershell
+# Windows/LAN (sets PUBLIC_BASE_URL and prints LAN addresses; -WithTts adds local F5, -WithPostgres uses Docker PG)
+powershell -ExecutionPolicy Bypass -File deploy\dev\start-lan.ps1
+
+# Android (debug allows LAN HTTP; release requires HTTPS and a keystore from init-release-keystore.ps1)
+powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\build-android.ps1 -Mode debug
+powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\build-android.ps1 -Mode release
+
+# Windows admin installer (NSIS, copied to release\)
+powershell -ExecutionPolicy Bypass -File apps\desktop\scripts\build-desktop.ps1
+
+# Production Docker on Linux (copy deploy/prod/.env.example to .env first; add --profile https for HTTPS)
+cd deploy\prod ; docker compose up -d --build
+```
+
+Built artifacts (debug/release APKs and the Windows installer) are copied to the git-ignored `release/` directory.
+`.github/workflows/ci.yml` runs backend tests, frontend typecheck/tests/build, Android debug packaging, the Windows installer build and a Docker image build check.
+
 ## Digital human avatars
 
 Open `/admin/avatar`, select a scenic area, and choose from four built-in Live2D characters:

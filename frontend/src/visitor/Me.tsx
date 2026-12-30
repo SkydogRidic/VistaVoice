@@ -4,6 +4,7 @@ import { Icon } from '../components/Art';
 import { useToast } from '../components/Toast';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { formatDate } from '../lib/format';
+import { clearOfflineCache, useOfflineCacheInfo } from '../lib/offline';
 import { useVisitor } from './VisitorContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
 import {
@@ -20,7 +21,9 @@ export function Me() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [avatarChoice, setAvatarChoice] = useState<ProfileAvatarSelection>(() => readProfileAvatar(user?.id));
   const [uploading, setUploading] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { usage, refresh: refreshCacheInfo } = useOfflineCacheInfo();
 
   useEffect(() => {
     setAvatarChoice(readProfileAvatar(user?.id));
@@ -58,6 +61,20 @@ export function Me() {
   };
 
   const enabledScenes = scenes.filter((item) => item.enabled);
+  const cacheUpdated = usage?.newestAt
+    ? new Date(usage.newestAt).toLocaleString('zh-CN', { hour12: false })
+    : '尚无缓存';
+  const clearCache = async () => {
+    if (!window.confirm('清除已缓存的景区、资料与背景图？登录态和本机头像不受影响。')) return;
+    setClearingCache(true);
+    try {
+      await clearOfflineCache();
+      refreshCacheInfo();
+      toast('离线缓存已清除');
+    } finally {
+      setClearingCache(false);
+    }
+  };
   const sceneCard = enabledScenes.length > 0 ? (
     <section className="me-card">
       <h2>当前景区</h2>
@@ -169,6 +186,25 @@ export function Me() {
       ) : null}
 
       {sceneCard}
+
+      <section className="me-card" data-testid="offline-cache-card">
+        <div className="me-card-head">
+          <h2>离线缓存</h2>
+          <span className="me-note">
+            {usage ? `${usage.entries} 项资料 · ${usage.mediaEntries} 张图片` : '统计中…'}
+          </span>
+        </div>
+        <p className="me-note">
+          在线时自动缓存最近加载的景区、导游素材、景点资料、账号搭配与景区背景；最近更新：{cacheUpdated}。
+        </p>
+        <p className="me-note">
+          断网或服务器停机时可以查看这些内容；AI 对话、语音、登录与保存账号配置需要联网。
+        </p>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={clearingCache}
+          onClick={() => { void clearCache(); }}>
+          {clearingCache ? '清除中…' : '清除离线缓存'}
+        </button>
+      </section>
 
       {scene && guide ? (
         <section className="me-card me-guide-card">

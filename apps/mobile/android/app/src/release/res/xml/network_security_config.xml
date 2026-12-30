@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  正式包（release）禁止明文 HTTP：
+  - 调试包（debug）使用 main 里的配置允许局域网 HTTP，方便连本机/局域网服务器；
+  - 正式包要求 HTTPS，服务器地址必须填写 https:// 地址。
+  该 release 资源覆盖 main 中由 capacitor.config.ts 的 server.cleartext 生成的配置。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

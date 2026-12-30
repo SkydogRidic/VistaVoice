@@ -320,6 +320,44 @@ SQLite 老库启动时自动补列建表。
 `voice.*`（回答字数上限/超时/重试/F5 并发队列）与 `imports.*`（文件上限/分段/worker）见
 `backend/config.yaml`。启动方式不变；PostgreSQL 启动时自动执行 `0003` 迁移，SQLite 老库启动自动补列建表。
 
+## 第四阶段：离线弱网、桌面适配、打包部署与首版验收
+
+第四阶段（路线图第 22–27 项）说明见 [docs/phase4/](./docs/phase4/)：
+
+- [offline.md](./docs/phase4/offline.md)：游客端在线优先的离线缓存（景区/目录/导游素材/景点资料/账号搭配/背景图）、
+  离线横幅与「需要联网」守卫、网络恢复自动刷新、「我的」页缓存管理；不缓存 AI/语音、不做本地模型。
+- [desktop.md](./docs/phase4/desktop.md)：管理端 100%–150% DPI 与 880×560 最小窗口布局、服务器不可达横幅与会话保留。
+- [packaging.md](./docs/phase4/packaging.md)：Android 品牌图标/启动页、debug（允许局域网 HTTP）/release（要求 HTTPS、正式签名）
+  APK、Windows NSIS 安装包（当前用户安装、内嵌 WebView2 Bootstrapper）构建与安装说明。
+- [deployment.md](./docs/phase4/deployment.md)：本机/局域网一键启动 `deploy\dev\start-lan.ps1`；生产
+  `deploy/prod/docker-compose.yml`（PostgreSQL → migrate → api + 独立导入 worker → nginx 同源 web，
+  可选 Caddy HTTPS）、环境变量、备份恢复与从本机迁移到云服务器。
+- [contracts.md](./docs/phase4/contracts.md)：API 版本 0.5.0（无路径/请求/响应契约变更，118 条路径），
+  新增部署环境变量与离线客户端 key；机器可读契约 [openapi.json](./docs/phase4/openapi.json)。
+- [acceptance.md](./docs/phase4/acceptance.md)、[e2e-checklist.md](./docs/phase4/e2e-checklist.md)：自动化/打包/部署
+  验证记录与首版端到端验收清单（含本轮未完成、上线前需真机/真实域名/真实凭证补做的项目）。
+
+快速入口：
+
+```powershell
+# 本机/局域网（自动设置 PUBLIC_BASE_URL 并打印手机可填写的地址；-WithTts 启动本机 F5，-WithPostgres 用 Docker PG）
+powershell -ExecutionPolicy Bypass -File deploy\dev\start-lan.ps1
+
+# Android（debug 允许局域网 HTTP；release 要求 HTTPS，需先 init-release-keystore.ps1）
+powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\build-android.ps1 -Mode debug
+powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\build-android.ps1 -Mode release
+
+# Windows 管理端安装包（NSIS，输出到 release\）
+powershell -ExecutionPolicy Bypass -File apps\desktop\scripts\build-desktop.ps1
+
+# 生产 Docker（Linux；先复制 deploy/prod/.env.example 为 .env 并改密钥/域名；HTTPS 加 --profile https）
+cd deploy\prod ; docker compose up -d --build
+```
+
+构建产物（debug/release APK、Windows 安装包）输出到仓库根目录 `release/`（已 gitignore，不提交）。
+CI 工作流 `.github/workflows/ci.yml` 覆盖后端测试、前端检查/单测/构建、Android debug 打包、
+Windows 安装包构建与 Docker 镜像构建检查。
+
 ## 数字人形象
 
 打开 `/admin/avatar`，选择景区，然后从 4 款内置 Live2D 角色中选择：

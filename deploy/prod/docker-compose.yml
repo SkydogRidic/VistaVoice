@@ -1,0 +1,142 @@
+# VistaVoice 生产/云服务器部署：
+#   cd deploy/prod
+#   cp .env.example .env    # 修改密码、JWT、模型与语音密钥、域名
+#   docker compose up -d --build                   # HTTP：web 暴露 WEB_PORT（默认 8080）
+#   docker compose --profile https up -d --build   # 追加 Caddy 反向代理 + HTTPS（80/443）
+#
+# 服务：db(PostgreSQL) → migrate(Alembic) → api + worker，web(nginx 同源前端/反代)，可选 caddy。
+# 数据卷：pgdata（数据库）、uploads（原始资料/背景图）、runtime（运行时配置）、caddy_*（证书）。
+name: vistavoice
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vistavoice}
+      POSTGRES_USER: ${POSTGRES_USER:-vistavoice}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 deploy/prod/.env 设置 POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vistavoice} -d ${POSTGRES_DB:-vistavoice}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: deploy/prod/backend.Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-deb.debian.org}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    image: vistavoice-api:${VV_VERSION:-latest}
+    restart: "no"
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    env_file:
+      - .env
+    environment:
+      VV_DATABASE_URL: postgresql://${POSTGRES_USER:-vistavoice}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-vistavoice}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: vistavoice-api:${VV_VERSION:-latest}
+    build:
+      context: ../..
+      dockerfile: deploy/prod/backend.Dockerfile
+      args:
+        APT_MIRROR: ${APT_MIRROR:-deb.debian.org}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      VV_DATABASE_URL: postgresql://${POSTGRES_USER:-vistavoice}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-vistavoice}
+      VV_UPLOAD_DIR: /data/uploads
+      VV_RUNTIME_DIR: /data/runtime
+      # 生产由独立 worker 消费导入队列，API 进程内线程关闭
+      VV_IMPORT_WORKER: "0"
+      VV_ASR_MODEL_PATH: ${VV_ASR_MODEL_PATH:-/models/faster-whisper-large-v3}
+    volumes:
+      - uploads:/data/uploads
+      - runtime:/data/runtime
+      - ./models:/models:ro
+    expose:
+      - "8765"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import json, sys, urllib.request; d=json.load(urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=5)); sys.exit(0 if d.get('ok') and d.get('database_ok') else 1)"
+      interval: 15s
+      timeout: 8s
+      retries: 10
+      start_period: 30s
+
+  worker:
+    image: vistavoice-api:${VV_VERSION:-latest}
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    env_file:
+      - .env
+    environment:
+      VV_DATABASE_URL: postgresql://${POSTGRES_USER:-vistavoice}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-vistavoice}
+      VV_UPLOAD_DIR: /data/uploads
+      VV_RUNTIME_DIR: /data/runtime
+      VV_ASR_MODEL_PATH: ${VV_ASR_MODEL_PATH:-/models/faster-whisper-large-v3}
+    volumes:
+      - uploads:/data/uploads
+      - runtime:/data/runtime
+      - ./models:/models:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/prod/frontend.Dockerfile
+      args:
+        # 同源部署：前端用当前页面 origin 访问 /api、/media
+        VITE_API_BASE: /
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
+    image: vistavoice-web:${VV_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # 可选：HTTPS 反向代理（Let's Encrypt 自动证书）。启用后建议关闭/不暴露 WEB_PORT。
+  caddy:
+    image: caddy:2.9-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_started
+
+volumes:
+  pgdata:
+  uploads:
+  runtime:
+  caddy_data:
+  caddy_config:

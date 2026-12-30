@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNetworkState } from './netState';
 
 export interface ApiState<T> {
   data: T | null;
@@ -15,6 +16,8 @@ export function useApi<T>(fn: () => Promise<T>, deps: unknown[] = []): ApiState<
   const [tick, setTick] = useState(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  // 离线恢复（epoch 递增）时自动重新请求，无需用户手动刷新。
+  const { epoch } = useNetworkState();
 
   useEffect(() => {
     let alive = true;
@@ -31,7 +34,7 @@ export function useApi<T>(fn: () => Promise<T>, deps: unknown[] = []): ApiState<
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, tick]);
+  }, [...deps, tick, epoch]);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
   return { ...state, reload };

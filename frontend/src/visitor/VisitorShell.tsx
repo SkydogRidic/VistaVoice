@@ -9,9 +9,11 @@ import { useToast } from '../components/Toast';
 import { Brand, Icon } from '../components/Art';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
-import { isCapacitorNative } from '../api/http';
+import { apiBase, checkServer, isCapacitorNative } from '../api/http';
 import type { GuideComboInput, GuideConfig } from '../api/types';
 import { sceneThemeStyle } from '../lib/theme';
+import { isOnline, markNetworkFailure, markNetworkSuccess, useNetworkState } from '../lib/netState';
+import { useCachedMediaUrl } from '../lib/offline';
 import {
   buildGuideConfig, clearLocalGuide, readLocalGuide, sameGuide, writeLocalGuide,
 } from './guideStorage';
@@ -26,6 +28,8 @@ export function VisitorShell() {
   const { user, logout } = useVisitorAuth();
   const [authOpen, setAuthOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const net = useNetworkState();
   const { data: scenes, loading, error, reload } = useApi(() => publicApi.scenes(), []);
   const [sceneId, setSceneId] = useState<string>(() => sessionStorage.getItem(SCENE_KEY) ?? '');
 
@@ -113,6 +117,10 @@ export function VisitorShell() {
       toast('已保存到本机；登录后会沿用或同步到账号');
       return;
     }
+    if (!isOnline()) {
+      toast('保存到账号需要联网；当前为离线模式，可继续查看已缓存的搭配与资料', 'info');
+      return;
+    }
     setGuideBusy(true);
     try {
       const saved = await publicApi.saveGuideConfig(scene.id, combo);
@@ -177,6 +185,25 @@ export function VisitorShell() {
   }, []);
 
   const sessionId = useSessionId(scene?.id ?? null);
+  // 已缓存的景区背景图用 Cache Storage 的 blob 地址渲染，断网也能显示。
+  const backgroundSrc = useCachedMediaUrl(scene?.background_url);
+  const themedScene = scene ? { ...scene, background_url: backgroundSrc } : null;
+
+  const retryConnection = useCallback(async () => {
+    setRetrying(true);
+    try {
+      await checkServer(apiBase());
+      markNetworkSuccess();
+      reload();
+      setGuideVersion((value) => value + 1);
+      toast('已恢复连接，正在刷新资料');
+    } catch (err) {
+      markNetworkFailure();
+      toast(err instanceof Error ? err.message : '仍然无法连接服务器', 'error');
+    } finally {
+      setRetrying(false);
+    }
+  }, [reload, toast]);
 
   const switchScene = useCallback(
     (toAreaId: string) => {
@@ -201,9 +228,10 @@ export function VisitorShell() {
     }}>
       <div
         className="visitor-shell"
-        style={sceneThemeStyle(scene)}
+        style={sceneThemeStyle(themedScene)}
         data-scene={scene?.id}
         data-page={page}
+        data-online={net.online ? 'true' : 'false'}
         data-native={isCapacitorNative() ? 'true' : undefined}
         data-keyboard-open={keyboardOpen ? 'true' : undefined}
       >
@@ -240,6 +268,18 @@ export function VisitorShell() {
             <NavLink to="/settings/server" className="admin-link" aria-label="服务器设置" title="服务器设置"><Icon name="panel" size={18}/><span>服务器</span></NavLink>
           </div>
         </header>
+
+        {!net.online ? (
+          <div className="offline-banner" role="status" data-testid="offline-banner">
+            <span>
+              <b>离线模式</b>：可查看已缓存的景区、素材与资料；AI 对话、语音和账号功能需要联网。
+            </span>
+            <button type="button" className="btn btn-sm btn-ghost" disabled={retrying}
+              onClick={() => { void retryConnection(); }}>
+              {retrying ? '连接中…' : '重试连接'}
+            </button>
+          </div>
+        ) : null}
 
         <main className="visitor-main">
           {error ? (
