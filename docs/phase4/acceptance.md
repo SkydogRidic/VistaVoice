@@ -134,7 +134,9 @@ npm run build
       与本 CR 文档；README 中英文入口同步；
 - [x] 首版端到端验收清单：[e2e-checklist.md](./e2e-checklist.md)（含范围红线与未完成项汇总）；
 - [x] 首版可交付构建产物：debug/release APK、Windows NSIS 安装包、Docker 部署文件（见第 8 节）；
-- [ ] GitHub Actions 本轮未实际触发（本机执行了等价命令）；建议合并后观察首次运行。
+- [x] GitHub Actions 已实际运行通过：PR #13 的 CI run `52775991850`（提交 `4481a69`）五个 job
+      （backend / frontend / android / desktop / docker）全部 success；期间修复了
+      setup-android v3 安装已移除 `tools` 包、Capacitor CLI 9 需要 Node 24 两个 CI 问题。
 - [x] TTS/ASR/Live2D 许可与隐私检查项写入 README 与 [deployment.md](./deployment.md) 第 8 节、[e2e-checklist.md](./e2e-checklist.md) J 节
       （最终签收需负责人确认）。
 

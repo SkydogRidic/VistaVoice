@@ -169,5 +169,5 @@ powershell -ExecutionPolicy Bypass -File apps\desktop\scripts\build-desktop.ps1
 - `desktop`：Windows runner + Rust stable + npm → `npx tauri build --bundles nsis` → 上传 NSIS 安装包；
 - `docker`：校验 `deploy/prod/docker-compose.yml` 配置并构建 `api`/`web` 镜像。
 
-> CI 工作流为本次新增，尚未在 GitHub 上实际运行；本机已执行等同于 `backend`、`frontend`、`docker config`
-> 的检查，以及 Android/Windows 本机构建。
+> CI 工作流已在 GitHub 上实际运行通过（PR #13，run `52775991850`，提交 `4481a69`）：五个 job 全部 success。
+> 本机同时执行了 `backend`、`frontend`、`docker config` 检查与 Android/Windows 本机构建。

@@ -96,7 +96,7 @@
 ## I. CI 与发布
 
 - [x] `.github/workflows/ci.yml` 包含后端测试、前端检查/测试/构建、Android debug 打包、Windows 安装包、Docker 构建
-- [ ] GitHub Actions 实际运行通过（本轮仅本机执行等价步骤，未触发远端 CI）
+- [x] GitHub Actions 实际运行通过（PR #13，run `52775991850`，backend/frontend/android/desktop/docker 全部 success）
 - [x] 发布说明、安装/使用/部署/迁移/回滚文档（`docs/phase4/` 与本清单）
 - [x] 首版可交付构建产物：debug/release APK、Windows NSIS 安装包、Docker 部署文件
 - [ ] 上线前许可/隐私/HTTPS 最终复核与负责人签字

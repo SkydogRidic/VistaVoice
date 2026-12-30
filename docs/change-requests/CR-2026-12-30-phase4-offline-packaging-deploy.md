@@ -120,7 +120,8 @@
 | Android release APK | 构建成功并签名（V2，本地自签 `CN=VistaVoice`），17.08 MB；`aapt2` 确认最终资源 `cleartextTrafficPermitted=false`；`apksigner verify` 通过 |
 | Windows 安装包 | Tauri 2 NSIS 构建成功：`VistaVoice-Admin-1.0.0-release-x64-setup.exe`（19.39 MB）；详见 [acceptance.md](../phase4/acceptance.md) |
 | 生产 Docker | `docker compose config`（含 `--profile https`）通过；`build`/`up` 成功，`db healthy → migrate(0001→0003) → api healthy + worker → web`；经 web 健康检查 0.5.0/PostgreSQL、管理员登录、建景区、上传背景并访问 `/media`、公开目录、SSE（meta/search/delta）；Edge 直连 Docker web 完成管理端登录与游客首页背景加载；`backup.sh → restore.sh` 测试栈演练通过。详见 [acceptance.md](../phase4/acceptance.md) 5.2 |
-| 未在本轮验证 | Android 真机安装与全流程/断网/语音；真实 Windows 桌面运行安装包（本会话 WebView2 窗口创建被系统拒绝访问，`Failed to setup app: os error 5`）；真实域名 Let's Encrypt 证书；真实豆包/F5 凭证与 faster-whisper 模型推理；GitHub Actions 远端运行 |
+| GitHub Actions CI | PR #13 run `52775991850`（commit `4481a69`）五个 job 全部 success：backend、frontend、android（debug APK artifact）、desktop（NSIS artifact）、docker（config + build api/web） |
+| 未在本轮验证 | Android 真机安装与全流程/断网/语音；真实 Windows 桌面运行安装包（本会话 WebView2 窗口创建被系统拒绝访问，`Failed to setup app: os error 5`）；真实域名 Let's Encrypt 证书；真实豆包/F5 凭证与 faster-whisper 模型推理 |
 
 ## 5. 已知风险与缓解
 
