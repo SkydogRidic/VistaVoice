@@ -332,7 +332,7 @@ export function Voices() {
     const local = item.provider.startsWith('local_');
     const current = item.id === activeVoiceId;
     return (
-      <section className="admin-card" key={item.id} style={current ? { borderColor: 'rgba(52,211,153,.65)' } : undefined}>
+      <section className="admin-card" key={item.id} style={current ? { borderColor: 'var(--accent)' } : undefined}>
         <div className="toolbar" style={{ alignItems: 'flex-start' }}>
           <div style={{ display: 'grid', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -341,7 +341,7 @@ export function Voices() {
               <span className="chip muted">{sourceLabel(item)}</span>
               {current ? <span className="chip">当前景区正在使用</span> : null}
             </div>
-            <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.7 }}>
+            <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.7 }}>
               {local
                 ? <>参考音频：{item.sample_name || '本机 WAV'}（{Math.round((item.sample_bytes ?? 0) / 1024)} KB）</>
                 : <>豆包 speaker_id：<code>{item.speaker_id}</code></>}
@@ -351,21 +351,21 @@ export function Voices() {
             {local ? (
               item.reference_text ? (
                 <details>
-                  <summary style={{ cursor: 'pointer', color: 'var(--muted)', fontSize: 12 }}>查看参考录音文字</summary>
-                  <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, whiteSpace: 'pre-wrap' }}>{item.reference_text}</p>
+                  <summary style={{ cursor: 'pointer', color: 'var(--muted)', fontSize: 13 }}>查看参考录音文字</summary>
+                  <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 13, whiteSpace: 'pre-wrap' }}>{item.reference_text}</p>
                 </details>
-              ) : <span style={{ fontSize: 12, color: '#f0b86e' }}>这条旧声线没有参考文字，请用 F5-TTS 重新创建。</span>
+              ) : <span style={{ fontSize: 13, color: 'var(--admin-gold)' }}>这条旧声线没有参考文字，请用 F5-TTS 重新创建。</span>
             ) : null}
             {item.status === 'training' ? (
               <div style={{ width: 320, maxWidth: '100%' }}>
                 <div style={{ height: 7, borderRadius: 99, background: 'rgba(148,163,184,.18)', overflow: 'hidden' }}>
                   <div style={{ width: `${Math.min(100, Math.max(0, item.progress))}%`, height: '100%', background: 'var(--gold, #d9a441)' }} />
                 </div>
-                <span style={{ fontSize: 12, color: 'var(--muted)' }}>{item.progress}% · 等待豆包训练/查询状态；页面会自动刷新</span>
+                <span style={{ fontSize: 13, color: 'var(--muted)' }}>{item.progress}% · 等待豆包训练/查询状态；页面会自动刷新</span>
               </div>
             ) : null}
             {item.status === 'failed' && item.error ? (
-              <div style={{ fontSize: 12, color: '#f87171', lineHeight: 1.7 }}>失败原因：{item.error}</div>
+              <div style={{ fontSize: 13, color: 'var(--admin-bad)', lineHeight: 1.7 }}>失败原因：{item.error}</div>
             ) : null}
           </div>
           <span className="grow" />
@@ -419,9 +419,9 @@ export function Voices() {
             <span className="chip">{currentVoice ? `正在使用：${currentVoice.name}` : '尚未绑定声线'}</span>
             {currentVoice ? <span className="chip muted">{sourceLabel(currentVoice)}</span> : null}
           </div>
-          <span style={{ color: 'var(--muted)', fontSize: 12 }}>下方“声线库”里选择一条 → 设为当前景区声线</span>
+          <span style={{ color: 'var(--muted)', fontSize: 13 }}>下方“声线库”里选择一条 → 设为当前景区声线</span>
         </div>
-        <p style={{ margin: '10px 0 0', color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
+        <p style={{ margin: '10px 0 0', color: 'var(--muted)', fontSize: 13, lineHeight: 1.75 }}>
           这里改的只是当前景区绑定。切换不会删除旧声线；其他景区的绑定也不受影响。
         </p>
       </section>
@@ -449,7 +449,7 @@ export function Voices() {
               </div>
               <button type="button" className="admin-btn admin-btn-sm" onClick={() => voices.reload()}>刷新状态</button>
             </div>
-            <p style={{ margin: 0, color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
+            <p style={{ margin: 0, color: 'var(--muted)', fontSize: 13, lineHeight: 1.75 }}>
               流程：上传 3–15 秒单人 WAV → 本机 faster-whisper 自动识别文字 → 核对/修改 → 保存。F5-TTS 会用音频和文字一起提取声线，不上传云端、不训练新权重。
               {!localTts?.available ? <> 用 <code>start-demo.ps1</code> 启动会自动拉起引擎。</> : null}
             </p>
@@ -478,25 +478,25 @@ export function Voices() {
                 onChange={(event) => setLocalForm((prev) => ({ ...prev, reference_text: event.target.value }))}
                 placeholder="上传 WAV 后会自动识别；识别不准可直接在这里修改。" />
               {localTranscribing ? (
-                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12 }}>
+                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 13 }}>
                   正在用本机 faster-whisper 识别音频文字…
                 </p>
               ) : localTranscribeError ? (
-                <p style={{ margin: '4px 0 0', color: '#f87171', fontSize: 12, lineHeight: 1.6 }}>
+                <p style={{ margin: '4px 0 0', color: 'var(--admin-bad)', fontSize: 13, lineHeight: 1.6 }}>
                   自动识别失败：{localTranscribeError}。可以手动填写参考录音文字后再保存。
                 </p>
               ) : localForm.reference_text ? (
-                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, lineHeight: 1.6 }}>
+                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 13, lineHeight: 1.6 }}>
                   已自动识别参考文字，请核对是否与音频逐字一致。文字不准确会让声音变味。
                 </p>
               ) : (
-                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, lineHeight: 1.6 }}>
+                <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 13, lineHeight: 1.6 }}>
                   不需要手写文字稿：选好 WAV 后会自动识别。请先裁掉长静音、背景音乐和多人声音。
                 </p>
               )}
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
                 <input type="checkbox" checked={localForm.authorized} onChange={(event) => setLocalForm((prev) => ({ ...prev, authorized: event.target.checked }))} />
                 我已取得该声音的授权
               </label>
@@ -519,7 +519,7 @@ export function Voices() {
                 {providerOpen ? '收起' : (provider?.has_api_key || provider?.has_legacy_credentials ? '更新凭据' : '填写凭据')}
               </button>
             </div>
-            <p style={{ margin: 0, color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
+            <p style={{ margin: 0, color: 'var(--muted)', fontSize: 13, lineHeight: 1.75 }}>
               这一栏只用于豆包声音复刻，和上面的开源 F5-TTS 完全独立，不需要同时填。凭据只保存在后端 data/runtime_settings.json，不回显。
             </p>
             {providerOpen ? (
@@ -573,12 +573,12 @@ export function Voices() {
                   方式 B · 上传样本训练
                 </button>
               </div>
-              <p style={{ margin: '8px 0 0', color: 'var(--muted)', fontSize: 12.5 }}>A 和 B 二选一，不用同时做。</p>
+              <p style={{ margin: '8px 0 0', color: 'var(--muted)', fontSize: 13 }}>A 和 B 二选一，不用同时做。</p>
             </div>
 
             {doubaoWay === 'import' ? (
               <div role="tabpanel">
-                <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
+                <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: 13, lineHeight: 1.75 }}>
                   适用于你已经在豆包控制台训练成功、拿到 speaker_id 的音色。这里只登记引用，不再训练或扣费。
                   但试听/检查仍需要先填写上方「第 1 步：豆包语音凭据」并保存。
                 </p>
@@ -600,12 +600,12 @@ export function Voices() {
                       </select>
                     </div>
                   </div>
-                  <p style={{ margin: 0, color: 'var(--muted)', fontSize: 12, lineHeight: 1.7 }}>
+                  <p style={{ margin: 0, color: 'var(--muted)', fontSize: 13, lineHeight: 1.7 }}>
                     <b>预付费</b>：填「音色槽位」里购买的 <code>S_xxx</code> 槽位 ID。
                     <b>后付费</b>：填训练时使用的自定义音色 ID（例如 <code>xjvoice_...</code>）。
                     选错类型会导致检查或播报失败。
                   </p>
-                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
                     <input type="checkbox" checked={importForm.authorized} onChange={(event) => setImportForm((prev) => ({ ...prev, authorized: event.target.checked }))} />
                     我已取得该声音的授权，并确认该音色是我账号下训练成功的
                   </label>
@@ -618,7 +618,7 @@ export function Voices() {
               </div>
             ) : (
               <div role="tabpanel">
-                <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
+                <p style={{ margin: '0 0 10px', color: 'var(--muted)', fontSize: 13, lineHeight: 1.75 }}>
                   走豆包声音复刻 V3。样本 ≤10MB，建议 10–30 秒、单人、清晰、无背景音乐；成功会新增一条，不会覆盖已有声线。
                   开始前请先在火山引擎豆包语音控制台的「开通管理」中确认已开通「声音复刻 2.0」；后付费还要开通「后付费音色服务」。
                 </p>
@@ -659,7 +659,7 @@ export function Voices() {
                         <input className="admin-input" value={trainForm.speaker_slot}
                           onChange={(event) => setTrainForm((prev) => ({ ...prev, speaker_slot: event.target.value }))}
                           placeholder="S_xxxxxxxx" />
-                        <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 12, lineHeight: 1.6 }}>
+                        <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 13, lineHeight: 1.6 }}>
                           在控制台「开通管理 → 快速购买 → 音色槽位」购买后，把对应的槽位 ID 填在这里。
                         </p>
                       </div>
@@ -675,7 +675,7 @@ export function Voices() {
                       <input className="admin-input" value={trainForm.reference_text} onChange={(event) => setTrainForm((prev) => ({ ...prev, reference_text: event.target.value }))} placeholder="用于 WER 校验，可留空" />
                     </div>
                   </div>
-                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
                     <input type="checkbox" checked={trainForm.authorized} onChange={(event) => setTrainForm((prev) => ({ ...prev, authorized: event.target.checked }))} />
                     我拥有或已取得该声音样本的授权
                   </label>
@@ -683,9 +683,9 @@ export function Voices() {
                     <button type="button" className="admin-btn primary" disabled={formBusy !== null || !provider?.configured || !trainForm.authorized} onClick={() => void doTrain()}>
                       {formBusy === 'train' ? '上传中…' : '方式 B：上传样本并训练'}
                     </button>
-                    {!provider?.configured ? <span style={{ marginLeft: 10, fontSize: 12, color: 'var(--muted)' }}>先填写上面的豆包凭据</span> : null}
+                    {!provider?.configured ? <span style={{ marginLeft: 10, fontSize: 13, color: 'var(--muted)' }}>先填写上面的豆包凭据</span> : null}
                     {trainBilling === 'prepaid' && !trainForm.speaker_slot.trim() ? (
-                      <span style={{ marginLeft: 10, fontSize: 12, color: '#f0b86e' }}>预付费需要填写音色槽位 ID</span>
+                      <span style={{ marginLeft: 10, fontSize: 13, color: 'var(--admin-gold)' }}>预付费需要填写音色槽位 ID</span>
                     ) : null}
                   </div>
                 </div>
@@ -697,7 +697,7 @@ export function Voices() {
 
       <div>
         <h2 style={{ margin: '4px 0 8px' }}>3 · 声线库</h2>
-        <p style={{ margin: '0 0 12px', color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.75 }}>
+        <p style={{ margin: '0 0 12px', color: 'var(--muted)', fontSize: 13, lineHeight: 1.75 }}>
           按来源分组存放。每条声线独立保存；“设为当前景区声线”只改上面的景区绑定，旧声线不会消失。
         </p>
         <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>开源本机声线（{localVoices.length}）</h3>

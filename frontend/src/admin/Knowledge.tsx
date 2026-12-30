@@ -111,7 +111,7 @@ function DocsTab({ areas, meta, onToast }: { areas: { id: string; name: string }
         </button>
       </div>
 
-      <div className="admin-card" style={{ padding: 0 }}>
+      <div className="admin-card document-list" style={{ padding: 0 }}>
         {docs.loading && !docs.data ? (
           <Loading label="正在加载文档…" />
         ) : docs.error ? (
@@ -137,7 +137,7 @@ function DocsTab({ areas, meta, onToast }: { areas: { id: string; name: string }
                 <tr key={doc.id}>
                   <td>
                     <div style={{ fontWeight: 600 }}>{doc.name}</div>
-                    <div style={{ fontSize: 11.5, color: '#7e93ae' }}>{doc.chunking_version || '—'}</div>
+                    <div style={{ fontSize: 13, color: 'var(--admin-muted)' }}>{doc.chunking_version || '—'}</div>
                   </td>
                   <td>{doc.area_name ?? doc.area_id}</td>
                   <td>{doc.doc_type}</td>
@@ -148,7 +148,7 @@ function DocsTab({ areas, meta, onToast }: { areas: { id: string; name: string }
                   <td className="num">{formatBytes(doc.file_size)}</td>
                   <td>{formatDate(doc.uploaded_at)}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
                       <button type="button" className="admin-btn admin-btn-sm" onClick={() => setSelectedDoc(doc)}>
                         切片
                       </button>
@@ -296,7 +296,7 @@ function ChunksModal({ doc, onClose, onToast }: { doc: AdminDoc; onClose: () => 
           批量下线
         </button>
         <span className="grow" />
-        <span style={{ fontSize: 12, color: '#7e93ae' }}>已选 {checked.length}</span>
+        <span style={{ fontSize: 13, color: 'var(--admin-muted)' }}>已选 {checked.length}</span>
       </div>
       {chunks.loading ? (
         <Loading />
@@ -309,12 +309,12 @@ function ChunksModal({ doc, onClose, onToast }: { doc: AdminDoc; onClose: () => 
                 <b style={{ fontSize: 13 }}>#{chunk.seq}</b>
                 <span style={{ flex: 1, fontSize: 13 }}>{chunk.title || '（无标题）'}</span>
                 <span className={`chip ${chunk.status === 'approved' ? '' : chunk.status === 'pending' ? 'gold' : 'muted'}`}>{STATUS_LABEL[chunk.status] ?? chunk.status}</span>
-                <span style={{ fontSize: 11, color: '#7e93ae' }}>{chunk.char_count} 字</span>
+                <span style={{ fontSize: 13, color: 'var(--admin-muted)' }}>{chunk.char_count} 字</span>
                 <button type="button" className="admin-btn admin-btn-sm" onClick={() => openEdit(chunk)}>
                   编辑
                 </button>
               </div>
-              <p style={{ fontSize: 12, color: '#7e93ae', whiteSpace: 'pre-wrap', maxHeight: 72, overflow: 'hidden' }}>{chunk.content}</p>
+              <p style={{ fontSize: 13, color: 'var(--admin-muted)', whiteSpace: 'pre-wrap', maxHeight: 72, overflow: 'hidden' }}>{chunk.content}</p>
             </div>
           ))}
           {!(chunks.data ?? []).length && <EmptyState title="没有切片" hint="可以尝试重新切片。" />}
@@ -504,11 +504,11 @@ function SearchTab({ areas, onToast }: { areas: { id: string; name: string }[]; 
                   <b style={{ fontSize: 13 }}>{hit.title || `知识块 #${hit.chunk_id}`}</b>
                   <span className="chip dark">score {hit.score?.toFixed(3)}</span>
                   {hit.strategy && <span className="chip">{hit.strategy}</span>}
-                  <span style={{ fontSize: 11.5, color: '#7e93ae' }}>
+                  <span style={{ fontSize: 13, color: 'var(--admin-muted)' }}>
                     {hit.doc_name} · 语义 {hit.semantic?.toFixed(3)} · 关键词 {hit.keyword?.toFixed(3)}
                   </span>
                 </div>
-                <p style={{ fontSize: 12.5, color: '#9fb2c9', marginTop: 6, whiteSpace: 'pre-wrap' }}>{hit.parent_text || hit.content || ''}</p>
+                <p style={{ fontSize: 13, color: 'var(--admin-muted)', marginTop: 6, whiteSpace: 'pre-wrap' }}>{hit.parent_text || hit.content || ''}</p>
               </div>
             ))}
             {!result.hits.length && <EmptyState title="没有命中" hint="检查文档是否已发布、是否绑定了景区。" />}
@@ -549,7 +549,7 @@ function FeedbackTab({ onToast }: { onToast: (text: string, kind?: 'info' | 'err
           <option value="rejected">已驳回</option>
           <option value="">全部</option>
         </select>
-        <span className="sub" style={{ fontSize: 12 }}>
+        <span className="sub" style={{ fontSize: 13 }}>
           用户对回答的纠错与反馈，处理后进入报告闭环。
         </span>
       </div>
@@ -575,8 +575,8 @@ function FeedbackTab({ onToast }: { onToast: (text: string, kind?: 'info' | 'err
                 <tr key={row.id}>
                   <td style={{ maxWidth: 280 }}>{row.question || `qa#${row.qa_id}`}</td>
                   <td style={{ maxWidth: 360 }}>
-                    <div style={{ fontSize: 12.5 }}>{row.content}</div>
-                    {row.note ? <div style={{ fontSize: 11.5, color: '#7e93ae', marginTop: 4 }}>备注：{row.note}</div> : null}
+                    <div style={{ fontSize: 13 }}>{row.content}</div>
+                    {row.note ? <div style={{ fontSize: 13, color: 'var(--admin-muted)', marginTop: 4 }}>备注：{row.note}</div> : null}
                   </td>
                   <td>
                     <span className={`chip ${row.status === 'resolved' ? '' : row.status === 'rejected' ? 'muted' : 'gold'}`}>{STATUS_LABEL[row.status] ?? row.status}</span>
@@ -618,8 +618,8 @@ function FeedbackTab({ onToast }: { onToast: (text: string, kind?: 'info' | 'err
         }
       >
         <div style={{ display: 'grid', gap: 10 }}>
-          <p style={{ fontSize: 13, color: '#9fb2c9' }}>{resolving?.content}</p>
-          {resolving?.answer ? <p style={{ fontSize: 12, color: '#7e93ae' }}>原回答：{resolving.answer}</p> : null}
+          <p style={{ fontSize: 13, color: 'var(--admin-muted)' }}>{resolving?.content}</p>
+          {resolving?.answer ? <p style={{ fontSize: 13, color: 'var(--admin-muted)' }}>原回答：{resolving.answer}</p> : null}
           <div>
             <label className="admin-label">处理备注</label>
             <textarea className="admin-textarea" style={{ minHeight: 90 }} value={note} onChange={(event) => setNote(event.target.value)} placeholder="改进了哪个知识块 / 为什么驳回" />

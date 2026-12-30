@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { adminApi } from '../api/endpoints';
-import { Chart } from '../components/Chart';
+import { Chart, chartColors } from '../components/Chart';
 import { ErrorState, Loading } from '../components/States';
 import { useApi } from '../lib/hooks';
-import { formatNumber, formatPercent } from '../lib/format';
+import { emotionLabel, formatNumber, formatPercent } from '../lib/format';
 
 const AXIS_STYLE = {
-  axisLine: { lineStyle: { color: 'rgba(154,184,171,.35)' } },
-  axisLabel: { color: '#a2b8af', fontSize: 11 },
-  splitLine: { lineStyle: { color: 'rgba(154,184,171,.12)' } },
+  axisLine: { lineStyle: { color: chartColors.axis } },
+  axisLabel: { color: chartColors.label, fontSize: 13 },
+  splitLine: { lineStyle: { color: chartColors.grid } },
 };
 
 export function Dashboard() {
@@ -24,17 +24,17 @@ export function Dashboard() {
     return {
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis' },
-      legend: { textStyle: { color: '#a2b8af' }, top: 0 },
-      grid: { left: 40, right: 40, top: 36, bottom: 26 },
+      legend: { textStyle: { color: chartColors.label }, top: 0 },
+      grid: { left: 10, right: 10, top: 40, bottom: 8, containLabel: true },
       xAxis: { type: 'category', data: trend.map((item) => item.date.slice(5)), ...AXIS_STYLE },
       yAxis: [
         { type: 'value', ...AXIS_STYLE },
-        { type: 'value', max: 1, min: 0, axisLabel: { color: '#a2b8af', formatter: (value: number) => `${Math.round(value * 100)}%` }, splitLine: { show: false } },
+        { type: 'value', max: 1, min: 0, axisLabel: { color: chartColors.label, formatter: (value: number) => `${Math.round(value * 100)}%` }, splitLine: { show: false } },
       ],
       series: [
-        { name: '提问数', type: 'line', smooth: true, data: trend.map((item) => item.questions), itemStyle: { color: '#9edabe' }, areaStyle: { color: 'rgba(136,207,174,.1)' } },
-        { name: '会话数', type: 'line', smooth: true, data: trend.map((item) => item.sessions), itemStyle: { color: '#eac587' } },
-        { name: '满意度', type: 'line', smooth: true, yAxisIndex: 1, data: trend.map((item) => item.satisfaction_rate), itemStyle: { color: '#78c8cb' } },
+        { name: '提问数', type: 'line', smooth: true, symbolSize: 8, data: trend.map((item) => item.questions), itemStyle: { color: chartColors.green }, areaStyle: { color: 'rgba(22,120,95,.12)' } },
+        { name: '会话数', type: 'line', smooth: true, symbolSize: 8, data: trend.map((item) => item.sessions), itemStyle: { color: chartColors.amber } },
+        { name: '满意度', type: 'line', smooth: true, symbolSize: 8, yAxisIndex: 1, data: trend.map((item) => item.satisfaction_rate), itemStyle: { color: chartColors.blue } },
       ],
     };
   }, [dash.data]);
@@ -44,14 +44,14 @@ export function Dashboard() {
     return {
       backgroundColor: 'transparent',
       tooltip: { trigger: 'item' },
-      legend: { textStyle: { color: '#a2b8af' }, bottom: 0, type: 'scroll' },
+      legend: { textStyle: { color: chartColors.label }, bottom: 0, type: 'scroll' },
       series: [
         {
           type: 'pie',
           radius: ['46%', '70%'],
           center: ['50%', '44%'],
-          itemStyle: { borderColor: '#192e29', borderWidth: 2 },
-          label: { color: '#eef4ef', fontSize: 11, formatter: '{b}\n{d}%' },
+          itemStyle: { borderColor: '#ffffff', borderWidth: 2 },
+          label: { color: chartColors.label, fontSize: 13, formatter: '{b}\n{d}%' },
           data: rows.map((row) => ({ name: row.name, value: row.count })),
         },
       ],
@@ -64,9 +64,9 @@ export function Dashboard() {
       backgroundColor: 'transparent',
       tooltip: {},
       grid: { left: 46, right: 16, top: 16, bottom: 26 },
-      xAxis: { type: 'category', data: rows.map((row) => row.emotion), ...AXIS_STYLE },
+      xAxis: { type: 'category', data: rows.map((row) => emotionLabel(row.emotion)), ...AXIS_STYLE },
       yAxis: { type: 'value', ...AXIS_STYLE },
-      series: [{ type: 'bar', data: rows.map((row) => row.count), barWidth: 22, itemStyle: { color: '#9edabe', borderRadius: [4, 4, 0, 0] } }],
+      series: [{ type: 'bar', data: rows.map((row) => row.count), barWidth: 22, itemStyle: { color: chartColors.green, borderRadius: [4, 4, 0, 0] } }],
     };
   }, [dash.data]);
 
@@ -99,12 +99,12 @@ export function Dashboard() {
           <option value={90}>近 90 天</option>
         </select>
         <span className="grow" />
-        <span className="sub" style={{ fontSize: 12 }}>
+        <span className="sub" style={{ fontSize: 13, color: 'var(--admin-muted)' }}>
           生成于 {dash.data.generated_at} · {dash.data.period.start} ~ {dash.data.period.end}
         </span>
       </div>
 
-      <div className="stat-grid">
+      <div className="stat-grid dashboard-metrics">
         <div className="stat">
           <div className="label">今日提问</div>
           <div className="value">{formatNumber(overview.data?.today_questions ?? 0)}</div>
@@ -156,10 +156,10 @@ export function Dashboard() {
           <p className="sub">TOP 10</p>
           <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
             {dash.data.hot_questions.slice(0, 10).map((row, index) => (
-              <div key={`${row.q}-${index}`} style={{ display: 'flex', gap: 8, fontSize: 12.5, alignItems: 'baseline' }}>
-                <span style={{ color: '#9edabe', width: 18 }}>{index + 1}</span>
+              <div key={`${row.q}-${index}`} style={{ display: 'flex', gap: 8, fontSize: 14, alignItems: 'baseline' }}>
+                <span style={{ color: 'var(--accent)', width: 18 }}>{index + 1}</span>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.q}</span>
-                <span style={{ color: '#a2b8af' }}>{row.count}</span>
+                <span style={{ color: 'var(--admin-muted)' }}>{row.count}</span>
               </div>
             ))}
             {!dash.data.hot_questions.length && <div className="empty">暂无数据</div>}
@@ -182,12 +182,12 @@ export function Dashboard() {
               ['待处理反馈', dash.data.pipeline.pending_feedback],
             ].map(([label, value]) => (
               <div key={String(label)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: '#a2b8af' }}>{label}</span>
+                <span style={{ color: 'var(--admin-muted)' }}>{label}</span>
                 <b style={{ fontVariantNumeric: 'tabular-nums' }}>{formatNumber(Number(value))}</b>
               </div>
             ))}
             {overview.data && (
-              <div style={{ fontSize: 11.5, color: '#a2b8af', marginTop: 6 }}>
+              <div style={{ fontSize: 13, color: 'var(--admin-muted)', marginTop: 6 }}>
                 向量：{overview.data.embedding.provider} / {overview.data.embedding.model}（{overview.data.embedding.dim} 维）
               </div>
             )}

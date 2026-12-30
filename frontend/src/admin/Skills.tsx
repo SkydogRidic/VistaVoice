@@ -34,7 +34,7 @@ export function Skills() {
           单轮 <code>/ask</code> 用同目录 <code>ask.md</code>；其余启用的技能作为人设风格补充追加。
           它不会执行脚本，也不会替代景区知识库。
         </p>
-        <p style={{ margin: '6px 0 0', color: 'var(--muted)', fontSize: 12.5, lineHeight: 1.8 }}>
+        <p style={{ margin: '6px 0 0', color: 'var(--muted)', fontSize: 14, lineHeight: 1.8 }}>
           <code>juan</code> 已复制到 <code>backend/skills/juan</code>，并会同时加载它
           <code>active.md</code> 指向的 profile / quotes / corrections / memory 资料。
           原版含私人档案与原话，仅本机管理员可查看，不要截图外传。
@@ -77,18 +77,18 @@ export function Skills() {
             <p style={{ margin: '10px 0 0', color: 'var(--muted)', fontSize: 13, lineHeight: 1.8 }}>
               {skill.description || '（没有填写说明）'}
             </p>
-            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>正文 {skill.char_count} 字</div>
+            <div style={{ marginTop: 8, fontSize: 13, color: 'var(--muted)' }}>正文 {skill.char_count} 字</div>
             {expanded === skill.name ? (
               <pre
                 style={{
                   margin: '14px 0 0',
                   padding: 14,
                   borderRadius: 12,
-                  background: 'rgba(2, 6, 23, .55)',
-                  border: '1px solid rgba(148, 163, 184, .18)',
+                  background: 'var(--panel-2)',
+                  border: '1px solid var(--admin-line)',
                   whiteSpace: 'pre-wrap',
                   lineHeight: 1.75,
-                  fontSize: 12.5,
+                  fontSize: 14,
                   overflow: 'auto',
                   maxHeight: 520,
                 }}

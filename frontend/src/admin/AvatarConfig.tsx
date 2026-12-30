@@ -262,7 +262,7 @@ export function AvatarConfig() {
           </div>
         </div>
         <div className="toolbar" style={{ marginTop: 14 }}>
-          <span className="sub" style={{ fontSize: 12, color: 'var(--muted)' }}>
+          <span className="sub" style={{ fontSize: 13, color: 'var(--muted)' }}>
             保存后立即用于「{areaName}」的游客端；声线仍由声音库统一负责，本页不修改声线。
           </span>
           <span className="grow" />
