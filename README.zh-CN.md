@@ -278,6 +278,25 @@ cd ..\desktop   ; npm install ; npm run dev           # Tauri 管理端壳
 两端 APP 都不内嵌服务端/数据库；手机需与服务器同一局域网，并在“服务器设置”填写
 `http://<局域网IP>:8765`。调试包允许明文 HTTP，正式包要求 HTTPS（第四阶段）。
 
+## 第二阶段：景区素材、我的导游与文本对话
+
+第二阶段（路线图第 7–14 项）说明见 [docs/phase2/](./docs/phase2/)：
+
+- [contracts.md](./docs/phase2/contracts.md)：景区背景/主题、形象/性格/声线目录、景区可用范围与默认组合、
+  游客“我的导游”配置、声线试听、按账号聊天历史的接口；机器可读契约
+  [openapi.json](./docs/phase2/openapi.json)（103 条路径），TypeScript 类型由它生成。
+- [data-model.md](./docs/phase2/data-model.md)：`scenic_area`/`voice_profile`/`qa_log` 新增列、
+  `guest_guide_config` 新表，以及 Alembic `0002_phase2_guide` 的迁移、备份与回滚说明。
+- [acceptance.md](./docs/phase2/acceptance.md)：自动化回归结果与第 7–14 项验收清单。
+- [android-test-report.md](./docs/phase2/android-test-report.md)：HONOR 70（Android 14）真机验证记录与截图。
+
+管理端新增「景区与素材」页（`/admin/scenic`）：编辑景区信息、上传/替换/删除背景图、设置主题色；
+维护 4 款官方形象与性格目录；为每个景区勾选可用形象/声线/性格并设置默认组合。「声音库」新增声线启停与
+本机测试/对外用途标识。游客端新增「我的导游」页（`/visitor/guide`）：匿名选择存本机，登录后按
+账号+景区保存并跨设备恢复；首页/对话使用所选 Live2D 形象、性格与景区背景/主题；对话页「历史」弹窗
+可恢复、切换或删除账号聊天记录。启动方式与第一阶段相同；PostgreSQL 启动时会自动执行 `0002` 迁移，
+SQLite 老库启动时自动补列建表。
+
 ## 数字人形象
 
 打开 `/admin/avatar`，选择景区，然后从 4 款内置 Live2D 角色中选择：

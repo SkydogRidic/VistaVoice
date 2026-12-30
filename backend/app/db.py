@@ -34,6 +34,14 @@ ADDED_COLUMNS = (
      "TEXT NOT NULL DEFAULT ''"),       # 文档当前生效的版本
     ("qa_log", "session_id",
      "TEXT NOT NULL DEFAULT ''"),       # 多轮对话的会话标识；单轮问答与检索日志是空串
+    # ---- 第二阶段：景区背景/主题、声线启停、聊天账号归属 ----
+    ("scenic_area", "background_url", "TEXT NOT NULL DEFAULT ''"),
+    ("scenic_area", "theme_color", "TEXT NOT NULL DEFAULT ''"),
+    ("voice_profile", "enabled", "INTEGER NOT NULL DEFAULT 1"),
+    ("qa_log", "guest_user_id", "INTEGER"),
+    ("qa_log", "avatar_id", "TEXT NOT NULL DEFAULT ''"),
+    ("qa_log", "voice_id", "TEXT NOT NULL DEFAULT ''"),
+    ("qa_log", "persona_id", "TEXT NOT NULL DEFAULT ''"),
 )
 ADDED_INDEXES = (
     ("idx_chunk_doc_version",
@@ -41,6 +49,9 @@ ADDED_INDEXES = (
      "ON knowledge_chunk(doc_id, chunking_version)"),
     ("idx_qa_session",
      "CREATE INDEX IF NOT EXISTS idx_qa_session ON qa_log(session_id, id)"),
+    ("idx_qa_guest_area",
+     "CREATE INDEX IF NOT EXISTS idx_qa_guest_area "
+     "ON qa_log(guest_user_id, area_id, session_id)"),
 )
 
 # 迁移之前切的块：来源只能按文档类型推断，版本统一记作 legacy-v0。
@@ -198,10 +209,13 @@ def _init_sqlite(db_path: str) -> str:
         # 延迟导入，避免模块循环（accounts / persona 只依赖配置与传入的连接）
         from app.services.accounts import ensure_admin
         from app.services.catalog import map_legacy_materials
+        from app.services.guide import migrate_persona_availability, reconcile_defaults
         from app.services.persona import ensure_area_defaults
         ensure_admin(conn)
         ensure_area_defaults(conn)
         map_legacy_materials(conn)
+        migrate_persona_availability(conn)
+        reconcile_defaults(conn)
         conn.commit()
     finally:
         conn.close()
@@ -234,10 +248,13 @@ def init_db(path: str | None = None) -> str:
         with session() as conn:
             from app.services.accounts import ensure_admin
             from app.services.catalog import map_legacy_materials
+            from app.services.guide import migrate_persona_availability, reconcile_defaults
             from app.services.persona import ensure_area_defaults
             ensure_admin(conn)
             ensure_area_defaults(conn)
             map_legacy_materials(conn)
+            migrate_persona_availability(conn)
+            reconcile_defaults(conn)
         return _pg_dsn(url)
     db_path = path or (_sqlite_path_from_url(url) if configured_url else None) \
         or get_config().app.db_path

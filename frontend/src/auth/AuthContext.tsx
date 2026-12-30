@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { adminApi } from '../api/endpoints';
 import { clearAuth, getStoredUser, getToken, storeAuth } from '../api/http';
 
-export type Section = 'dashboard' | 'knowledge' | 'avatar' | 'voices' | 'models' | 'skills' | 'reports' | 'screen' | 'system';
+export type Section = 'dashboard' | 'knowledge' | 'scenic' | 'avatar' | 'voices' | 'models' | 'skills' | 'reports' | 'screen' | 'system';
 
 export const ROLE_LABELS: Record<string, string> = {
   super_admin: '超级管理员',
@@ -12,9 +12,9 @@ export const ROLE_LABELS: Record<string, string> = {
 };
 
 const PERMISSIONS: Record<string, Section[]> = {
-  super_admin: ['dashboard', 'knowledge', 'avatar', 'voices', 'models', 'skills', 'reports', 'screen', 'system'],
-  admin: ['dashboard', 'knowledge', 'avatar', 'voices', 'models', 'skills', 'reports', 'screen'],
-  operator: ['dashboard', 'knowledge', 'avatar', 'voices', 'skills'],
+  super_admin: ['dashboard', 'knowledge', 'scenic', 'avatar', 'voices', 'models', 'skills', 'reports', 'screen', 'system'],
+  admin: ['dashboard', 'knowledge', 'scenic', 'avatar', 'voices', 'models', 'skills', 'reports', 'screen'],
+  operator: ['dashboard', 'knowledge', 'scenic', 'avatar', 'voices', 'skills'],
   analyst: ['dashboard', 'reports', 'screen'],
   viewer: ['dashboard'],
 };

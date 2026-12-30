@@ -49,6 +49,10 @@ export interface AvatarSceneContext {
   welcomeText: string;
   appearance?: string;
   outfit?: string;
+  /** 目录中的模型地址（缺省按 appearance 使用内置预置模型） */
+  modelUrl?: string;
+  /** 加载失败或低端机降级时展示的静态形象图 */
+  previewUrl?: string;
   voice?: VoiceRuntimeConfig | null;
 }
 
@@ -71,6 +75,8 @@ export interface DigitalHumanAdapter {
 export interface DigitalHumanFactoryOptions {
   speed: number;
   modelUrl?: string;
+  /** low：低端机降帧/降分辨率；high：默认画质 */
+  quality?: 'low' | 'high';
 }
 
 export type DigitalHumanFactory = (options: DigitalHumanFactoryOptions) => DigitalHumanAdapter;

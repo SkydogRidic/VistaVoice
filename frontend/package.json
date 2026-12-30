@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verify:avatar": "node test/live2d-smoke.mjs",
-    "generate:api": "openapi-typescript ../docs/phase1/openapi.json -o src/api/schema.d.ts"
+    "generate:api": "openapi-typescript ../docs/phase2/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
     "echarts": "^5.5.1",

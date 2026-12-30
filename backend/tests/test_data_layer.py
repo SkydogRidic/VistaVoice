@@ -128,8 +128,10 @@ def test_migrate_upgrades_legacy_db_and_is_idempotent(legacy_db):
     assert report["added_columns"] == [
         "knowledge_chunk.strategy", "knowledge_chunk.chunking_version",
         "knowledge_chunk.embed_text", "knowledge_doc.chunking_version",
-        "qa_log.session_id"]
-    assert report["added_indexes"] == ["idx_chunk_doc_version", "idx_qa_session"]
+        "qa_log.session_id", "voice_profile.enabled", "qa_log.guest_user_id",
+        "qa_log.avatar_id", "qa_log.voice_id", "qa_log.persona_id"]
+    assert report["added_indexes"] == [
+        "idx_chunk_doc_version", "idx_qa_session", "idx_qa_guest_area"]
     assert report["backfilled_chunks"] == 4 and report["backfilled_docs"] == 2
     assert report["reembedded_chunks"] == 2          # 只有 1、2 两行是“当前模型 + 文本过期”
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(knowledge_chunk)")}
@@ -537,7 +539,9 @@ def test_migrate_handles_partially_migrated_schema(legacy_db):
 
     report = migrate(conn)
 
-    assert report["added_columns"] == ["knowledge_doc.chunking_version", "qa_log.session_id"]
+    assert report["added_columns"] == [
+        "knowledge_doc.chunking_version", "qa_log.session_id", "voice_profile.enabled",
+        "qa_log.guest_user_id", "qa_log.avatar_id", "qa_log.voice_id", "qa_log.persona_id"]
     assert report["backfilled_docs"] == 1
     assert doc_version(conn, 1) == "legacy-v0"
     hits = search(conn, "a1", "始建于唐代", top_k=5, min_score=0.0)

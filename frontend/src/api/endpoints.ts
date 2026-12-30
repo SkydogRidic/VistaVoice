@@ -12,10 +12,17 @@ import type {
   AuditEntry,
   AsrTranscript,
   AvatarInfo,
+  ChatHistoryItem,
+  ChatHistoryTurn,
   ChunkDetail,
   CloneTask,
   DashboardData,
   EmotionResult,
+  GuideAvatar,
+  GuideComboInput,
+  GuideConfig,
+  GuideOptions,
+  GuidePersona,
   Hit,
   LocateResult,
   LoginResponse,
@@ -141,6 +148,29 @@ export const publicApi = {
   trialQuota: () => api<TrialQuota>('/api/public/trial/quota'),
   voiceAudio: (body: { area_id: string; text: string; speed?: number }) =>
     api<Response>('/api/public/voice/audio', { method: 'POST', body, raw: true }),
+  guideOptions: (areaId: string) =>
+    api<GuideOptions>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-options`),
+  guideConfig: (areaId: string) =>
+    api<GuideConfig>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-config`),
+  saveGuideConfig: (areaId: string, body: GuideComboInput) =>
+    api<GuideConfig>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-config`, {
+      method: 'PUT', body,
+    }),
+  voiceSample: async (body: { area_id: string; voice_id: string; text?: string }): Promise<Blob> => {
+    const response = await api<Response>('/api/public/voice/sample', {
+      method: 'POST', body, raw: true,
+    });
+    return response.blob();
+  },
+  chatHistory: (areaId?: string) =>
+    api<{ items: ChatHistoryItem[] }>(`/api/public/chat/history${qs({ area_id: areaId })}`),
+  chatHistoryTurns: (sessionId: string, areaId: string) =>
+    api<{ session_id: string; area_id: string; turns: ChatHistoryTurn[] }>(
+      `/api/public/chat/history/${encodeURIComponent(sessionId)}${qs({ area_id: areaId })}`),
+  deleteChatHistory: (sessionId: string, areaId: string) =>
+    api<{ deleted: number; session_id: string }>(
+      `/api/public/chat/history/${encodeURIComponent(sessionId)}${qs({ area_id: areaId })}`,
+      { method: 'DELETE' }),
 
   switchScene: (body: { to_area_id: string; from_area_id?: string | null; session_id: string }) =>
     api<{ area: AreaPublic; scene: Scene }>('/api/public/scenes/switch', { method: 'POST', body }),
@@ -202,6 +232,18 @@ export const adminApi = {
 
   areas: () => api<AdminArea[]>('/api/admin/areas'),
   createArea: (body: { name: string; tag?: string }) => api<AdminArea>('/api/admin/areas', { method: 'POST', body }),
+  updateArea: (areaId: string, body: {
+    name?: string; tag?: string; level?: string; intro?: string; theme_color?: string;
+  }) => api<AdminArea>(`/api/admin/areas/${encodeURIComponent(areaId)}`, { method: 'PATCH', body }),
+  uploadAreaBackground: (areaId: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return api<{ area_id: string; background_url: string; stored_url?: string; bytes: number }>(
+      `/api/admin/areas/${encodeURIComponent(areaId)}/background`, { method: 'POST', body: form });
+  },
+  deleteAreaBackground: (areaId: string) =>
+    api<{ area_id: string; background_url: string }>(
+      `/api/admin/areas/${encodeURIComponent(areaId)}/background`, { method: 'DELETE' }),
   areaSettings: (areaId: string) => api<AreaSettings>(`/api/admin/areas/${areaId}/settings`),
   patchAreaSettings: (areaId: string, body: { enabled?: boolean; welcome_text?: string; scene_label?: string }) =>
     api<AreaSettings>(`/api/admin/areas/${areaId}/settings`, { method: 'PATCH', body }),
@@ -215,6 +257,39 @@ export const adminApi = {
     api<AvatarInfo>(`/api/admin/avatars/${avatarId}`, { method: 'PATCH', body }),
   activateAvatar: (avatarId: number) => api(`/api/admin/avatars/${avatarId}/activate`, { method: 'POST' }),
   deleteAvatar: (avatarId: number) => api(`/api/admin/avatars/${avatarId}`, { method: 'DELETE' }),
+
+  avatarCatalog: () => api<{ items: GuideAvatar[] }>('/api/admin/avatar-catalog'),
+  patchAvatarCatalog: (avatarId: string, body: Partial<GuideAvatar>) =>
+    api<GuideAvatar>(`/api/admin/avatar-catalog/${encodeURIComponent(avatarId)}`, {
+      method: 'PATCH', body,
+    }),
+  personas: () => api<{ items: GuidePersona[] }>('/api/admin/personas'),
+  createPersona: (body: {
+    name: string; description?: string; system_prompt: string; tags?: string;
+    enabled?: boolean; sort_order?: number;
+  }) => api<GuidePersona>('/api/admin/personas', { method: 'POST', body }),
+  patchPersona: (personaId: string, body: Partial<GuidePersona>) =>
+    api<GuidePersona>(`/api/admin/personas/${encodeURIComponent(personaId)}`, {
+      method: 'PATCH', body,
+    }),
+  deletePersona: (personaId: string) =>
+    api<{ deleted: string }>(`/api/admin/personas/${encodeURIComponent(personaId)}`, {
+      method: 'DELETE',
+    }),
+  areaMaterials: (areaId: string) =>
+    api<{
+      area_id: string; area: AreaPublic;
+      avatars: (GuideAvatar & { selected: boolean; available: boolean })[];
+      voices: (VoiceInfo & { selected: boolean; available: boolean })[];
+      personas: (GuidePersona & { selected: boolean; available: boolean })[];
+      default: GuideComboInput;
+    }>(`/api/admin/areas/${encodeURIComponent(areaId)}/materials`),
+  saveAreaMaterials: (areaId: string, body: {
+    avatar_ids: string[]; voice_ids: string[]; persona_ids: string[];
+    default: GuideComboInput;
+  }) => api<unknown>(`/api/admin/areas/${encodeURIComponent(areaId)}/materials`, {
+    method: 'PUT', body,
+  }),
 
   voices: () => api<VoiceList>('/api/admin/voices'),
   importVoice: (body: { name: string; speaker_id: string; speaker_kind: string; authorized: boolean }) =>
@@ -234,6 +309,10 @@ export const adminApi = {
     api<{ id: string; speaker_id: string; status: number | null; model_type?: number; message: string }>(
       `/api/admin/voices/${encodeURIComponent(voiceId)}/check`, { method: 'POST' },
     ),
+  patchVoice: (voiceId: string, body: { name?: string; enabled?: boolean }) =>
+    api<VoiceInfo>(`/api/admin/voices/${encodeURIComponent(voiceId)}`, {
+      method: 'PATCH', body,
+    }),
   previewVoice: async (voiceId: string, text: string): Promise<Blob> => {
     const response = await api<Response>(`/api/admin/voices/${encodeURIComponent(voiceId)}/preview`, {
       method: 'POST', body: { text }, raw: true,
@@ -296,4 +375,5 @@ export const adminApi = {
   feedback: (status?: string, limit = 100) => api<unknown[]>(`/api/admin/feedback${qs({ status, limit })}`),
   patchFeedback: (feedbackId: number, body: { status: string; note?: string }) =>
     api(`/api/admin/feedback/${feedbackId}`, { method: 'PATCH', body }),
+
 };

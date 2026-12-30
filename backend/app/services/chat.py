@@ -160,11 +160,19 @@ def history_for(conn: sqlite3.Connection, session_id: str, area_id: str) -> list
     return trim_history(messages, max_chars)
 
 
-def session_turns(conn: sqlite3.Connection, session_id: str, area_id: str) -> list[dict]:
+def session_turns(conn: sqlite3.Connection, session_id: str, area_id: str,
+                  guest_user_id: int | None = None,
+                  anonymous_only: bool = False) -> list[dict]:
     """一段会话里已经完成的全部问答。游客刷新页面后带着 session_id 回来，用它把对话接上。
 
     每轮带上它实际引用到的资料（citations）；检索过但没被引用的块不在这里，只在 qa_log_chunk 里留底。
     """
+    owner_clause, owner_params = "", []
+    if guest_user_id is not None:
+        owner_clause = " AND q.guest_user_id=?"
+        owner_params = [int(guest_user_id)]
+    elif anonymous_only:
+        owner_clause = " AND q.guest_user_id IS NULL"
     found = conn.execute(
         """SELECT q.id AS qa_id, q.question, q.answer, q.model, q.satisfied, q.created_at,
                   c.rank AS rank, c.score AS score,
@@ -174,8 +182,9 @@ def session_turns(conn: sqlite3.Connection, session_id: str, area_id: str) -> li
            LEFT JOIN knowledge_chunk k ON k.id = c.chunk_id
            LEFT JOIN knowledge_doc d ON d.id = k.doc_id
            WHERE q.session_id=? AND q.area_id=? AND q.answer IS NOT NULL AND length(q.answer)>0
+           """ + owner_clause + """
            ORDER BY q.id, c.rank""",
-        (session_id, area_id)).fetchall()
+        [session_id, area_id, *owner_params]).fetchall()
     turns: list[dict] = []
     for row in found:
         if not turns or turns[-1]["qa_id"] != row["qa_id"]:
@@ -420,7 +429,8 @@ def _fallback(search: SearchTool, question: str) -> Iterator[tuple[str, object]]
 
 def stream_chat(question: str, history: list[dict], search: SearchTool, area_name: str = "",
                 settings: dict | None = None,
-                skill_prompt: str | None = None) -> Iterator[tuple[str, object]]:
+                skill_prompt: str | None = None,
+                persona_prompt: str | None = None) -> Iterator[tuple[str, object]]:
     """一轮对话，产出 (事件, 内容)：
 
         search   [检索词, ...]   模型决定去查知识库。查之前就发出，界面可以先提示“翻一下资料”
@@ -449,7 +459,8 @@ def stream_chat(question: str, history: list[dict], search: SearchTool, area_nam
         except Exception:  # noqa: BLE001 技能只是风格补充，加载失败不能挡住讲解
             logger.exception("读取启用技能失败")
             skill_prompt = ""
-    messages = build_chat_messages(question, history, area_name, skill_prompt)
+    messages = build_chat_messages(question, history, area_name, skill_prompt,
+                                   persona_prompt=persona_prompt)
     parts: list[str] = []            # 当前气泡里的正文；reset 时清空
     rounds_left, forced, must_search = MAX_SEARCH_ROUNDS, 0, False
     try:

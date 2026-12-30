@@ -52,3 +52,5 @@ backend/eval/ablation.json
 .pytest_cache/
 backend/pytest-of-*/
 backend/xj_test_*/
+xj_test_*/
+pytest-of-*/

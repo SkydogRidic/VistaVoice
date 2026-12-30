@@ -129,6 +129,21 @@ export function apiBase(): string {
   return configured || `http://${host}:8765`;
 }
 
+/**
+ * 解析服务端媒体地址：服务端上传的 /media/... 拼上当前服务器地址；
+ * /avatar、/art 等随 APP 打包的静态资源保持相对路径，由 WebView 自身提供。
+ */
+export function mediaUrl(path: string | null | undefined): string {
+  const value = String(path ?? '').trim();
+  if (!value) return '';
+  if (/^(https?:|data:|blob:)/i.test(value)) return value;
+  if (value.startsWith('/media/')) {
+    const base = apiBase();
+    return base ? `${base}${value}` : value;
+  }
+  return value;
+}
+
 export function hasApiBase(): boolean {
   return Boolean(apiBase());
 }

@@ -20,10 +20,14 @@ export interface Scene {
   name: string;
   tag: string;
   intro: string;
+  background_url: string;
+  theme_color: string;
   enabled: boolean;
   scene_label: string;
   welcome_text: string;
   avatar: AvatarInfo;
+  /** 第二阶段：景区默认（或后续游客配置）的形象/声线/性格组合 */
+  guide?: GuideConfig;
   chunks: number;
 }
 
@@ -32,8 +36,92 @@ export interface AreaPublic {
   name: string;
   tag: string;
   intro: string;
+  background_url?: string;
+  theme_color?: string;
   attractions: number;
   chunks: number;
+}
+
+export interface GuideAvatar {
+  id: string;
+  name: string;
+  description: string;
+  gender: string;
+  style: string;
+  model_url: string;
+  preview_url: string;
+  enabled: boolean;
+  sort_order: number;
+}
+
+export interface GuideVoice {
+  id: string;
+  name: string;
+  provider: string;
+  model: string;
+  speaker_id: string;
+  status: string;
+  enabled: boolean;
+  usage: 'test' | 'production' | string;
+  usage_label: string;
+}
+
+export interface GuidePersona {
+  id: string;
+  name: string;
+  description: string;
+  tags: string;
+  enabled: boolean;
+  is_preset: boolean;
+  sort_order: number;
+  system_prompt?: string;
+}
+
+export interface GuideConfig {
+  area_id: string;
+  avatar_id: string;
+  voice_id: string;
+  persona_id: string;
+  source: 'default' | 'account' | 'request' | string;
+  saved: boolean;
+  avatar: GuideAvatar | null;
+  voice: GuideVoice | null;
+  persona: GuidePersona | null;
+}
+
+export interface GuideOptions {
+  area: AreaPublic & { level?: string; background_url: string; theme_color: string };
+  default: GuideConfig;
+  avatars: GuideAvatar[];
+  voices: GuideVoice[];
+  personas: GuidePersona[];
+}
+
+export interface GuideComboInput {
+  avatar_id: string;
+  voice_id: string;
+  persona_id: string;
+}
+
+export interface ChatHistoryItem {
+  session_id: string;
+  area_id: string;
+  area_name: string;
+  last_id: number;
+  turns: number;
+  last_question: string;
+  started_at: string;
+  updated_at: string;
+}
+
+export interface ChatHistoryTurn {
+  qa_id: number;
+  question: string;
+  answer: string;
+  model: string;
+  satisfied?: number | null;
+  created_at: string;
+  citations: Citation[];
 }
 
 export interface Attraction {
@@ -89,6 +177,7 @@ export interface AskPayload {
   session_id: string;
   top_k?: number;
   source?: string;
+  persona_id?: string;
 }
 
 export interface Performance {
@@ -315,6 +404,8 @@ export interface AdminArea extends AreaPublic {
   enabled?: number;
   welcome_text?: string;
   scene_label?: string;
+  background_url: string;
+  theme_color: string;
 }
 
 export interface CloneTask {
@@ -351,6 +442,9 @@ export interface VoiceInfo {
   created_at?: string;
   updated_at?: string;
   language?: string;
+  enabled?: boolean;
+  usage?: 'test' | 'production' | string;
+  usage_label?: string;
 }
 
 export interface VoiceProviderStatus {

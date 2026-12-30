@@ -51,6 +51,34 @@ AVATAR_ALIASES = {
 }
 GUIDE_PERSONA_ID = "guide-persona"
 
+# 初始性格：guide-persona 沿用现有讲解员人设；另外两条为游客“自由搭配”提供可选性格。
+# 它们只描述说话风格，安全与讲解规则由对话层统一叠加（services/guide.py）。
+PRESET_PERSONAS = (
+    {
+        "id": "guide-persona", "name": "专业讲解员", "sort_order": 1,
+        "description": "沿用现有 guide-persona 的景区讲解与安全规则，稳妥、准确、亲切。",
+        "tags": "讲解,景区,导游",
+    },
+    {
+        "id": "persona-lively", "name": "活泼小伙伴", "sort_order": 2,
+        "description": "语气轻快、爱用短句和语气词，适合带孩子或轻松游览时陪你聊天。",
+        "tags": "活泼,轻松,亲子",
+        "system_prompt": (
+            "你是{area}的 AI 导游，性格活泼、好奇心强，说话轻快口语化，可以用简短的语气词，"
+            "一次讲三五句话，像陪游客逛街的朋友。仍要准确、亲切，不编造景区事实。"
+        ),
+    },
+    {
+        "id": "persona-scholar", "name": "博学考据派", "sort_order": 3,
+        "description": "先交代背景与来历，再讲看点；条理清晰，适合喜欢历史和文化的游客。",
+        "tags": "博学,历史,文化",
+        "system_prompt": (
+            "你是{area}的 AI 导游，风格沉稳、条理清晰，习惯先交代历史背景或文化来历，"
+            "再说明眼前的看点与游览建议。语言简洁，不使用夸张形容，不编造景区事实。"
+        ),
+    },
+)
+
 
 def resolve_avatar_id(appearance: str | None) -> str:
     value = str(appearance or "").strip().lower()
@@ -84,13 +112,15 @@ def seed_catalog(conn) -> None:
                ON CONFLICT(id) DO NOTHING""",
             (item["id"], item["name"], item["description"], item["gender"], item["style"],
              item["model_url"], item["preview_url"], item["sort_order"]))
-    conn.execute(
-        """INSERT INTO persona
-           (id, name, description, system_prompt, tags, enabled, is_preset, sort_order)
-           VALUES (?, ?, ?, ?, ?, 1, 1, 1)
-           ON CONFLICT(id) DO NOTHING""",
-        (GUIDE_PERSONA_ID, "专业讲解员", "沿用现有 guide-persona 的景区讲解与安全规则",
-         _guide_prompt(), "讲解,景区,导游"))
+    for item in PRESET_PERSONAS:
+        prompt = _guide_prompt() if item["id"] == GUIDE_PERSONA_ID else item["system_prompt"]
+        conn.execute(
+            """INSERT INTO persona
+               (id, name, description, system_prompt, tags, enabled, is_preset, sort_order)
+               VALUES (?, ?, ?, ?, ?, 1, 1, ?)
+               ON CONFLICT(id) DO NOTHING""",
+            (item["id"], item["name"], item["description"], prompt, item["tags"],
+             item["sort_order"]))
 
 
 def _material(conn, area_id: str, kind: str, material_id: str, sort_order: int = 0) -> None:
@@ -105,10 +135,15 @@ def _material(conn, area_id: str, kind: str, material_id: str, sort_order: int =
 
 def map_legacy_materials(conn) -> dict:
     """把旧配置映射到新目录/可用范围/默认组合；只在缺失时写入。"""
+    from app.services import guide as guide_service
+
     seed_catalog(conn)
     areas = conn.execute("SELECT id FROM scenic_area ORDER BY id").fetchall()
     for area in areas:
         area_id = area["id"]
+        # 全新景区（例如刚 seed 完）还没有 area_material：先按当前已启用目录初始化，
+        # 避免旧映射只写入 guide-persona 而丢失新增的预置性格。
+        guide_service.ensure_area_materials(conn, area_id)
         # 4 款官方形象默认对已有景区全部可选，旧配置里的别名统一收敛到 builtin://*
         for index, item in enumerate(AVATARS, start=1):
             _material(conn, area_id, "avatar", item["id"], index)

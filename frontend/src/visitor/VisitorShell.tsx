@@ -10,6 +10,11 @@ import { Brand, Icon } from '../components/Art';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
 import { isCapacitorNative } from '../api/http';
+import type { GuideComboInput, GuideConfig } from '../api/types';
+import { sceneThemeStyle } from '../lib/theme';
+import {
+  buildGuideConfig, clearLocalGuide, readLocalGuide, sameGuide, writeLocalGuide,
+} from './guideStorage';
 
 const SCENE_KEY = 'xj.scene';
 
@@ -38,6 +43,88 @@ export function VisitorShell() {
     () => scenes?.find((item) => item.id === sceneId) ?? scenes?.[0] ?? null,
     [scenes, sceneId],
   );
+  const [guide, setGuide] = useState<GuideConfig | null>(null);
+  const [guideBusy, setGuideBusy] = useState(false);
+  const [guideVersion, setGuideVersion] = useState(0);
+  const guideOptionsState = useApi(
+    () => (scene ? publicApi.guideOptions(scene.id) : Promise.resolve(null)),
+    [scene?.id, guideVersion],
+  );
+  const serverGuideState = useApi(
+    () => (user && scene ? publicApi.guideConfig(scene.id) : Promise.resolve(null)),
+    [scene?.id, user?.id, guideVersion],
+  );
+
+  useEffect(() => {
+    if (!scene || !guideOptionsState.data) {
+      setGuide(null);
+      return;
+    }
+    const options = guideOptionsState.data;
+    if (!user) {
+      const local = readLocalGuide(scene.id);
+      setGuide(local ? buildGuideConfig(options, local, 'local') : options.default);
+      return;
+    }
+    const serverGuide = serverGuideState.data;
+    if (!serverGuide || serverGuide.area_id !== scene.id) return;
+    let cancelled = false;
+    const local = readLocalGuide(scene.id);
+    if (serverGuide.source === 'default' && local && !sameGuide(local, serverGuide)) {
+      // 登录后账号还没有该景区配置：把登录前的本机临时选择保存到账号。
+      setGuideBusy(true);
+      publicApi
+        .saveGuideConfig(scene.id, local)
+        .then((saved) => {
+          if (cancelled) return;
+          clearLocalGuide(scene.id);
+          setGuide(saved);
+        })
+        .catch(() => {
+          if (!cancelled) setGuide(serverGuide);
+        })
+        .finally(() => {
+          if (!cancelled) setGuideBusy(false);
+        });
+    } else {
+      setGuide(serverGuide);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [scene?.id, user?.id, guideOptionsState.data, serverGuideState.data]);
+
+  const resolvedGuide = useMemo<GuideConfig | null>(() => {
+    if (guide && guide.area_id === scene?.id) return guide;
+    return guideOptionsState.data?.default ?? scene?.guide ?? null;
+  }, [guide, scene?.id, scene?.guide, guideOptionsState.data]);
+
+  const reloadGuide = useCallback(() => setGuideVersion((value) => value + 1), []);
+  const applyGuide = useCallback(async (combo: GuideComboInput) => {
+    if (!scene) return;
+    if (!user) {
+      const options = guideOptionsState.data;
+      if (!options) {
+        toast('导游选项还在加载，请稍后再试', 'info');
+        return;
+      }
+      writeLocalGuide(scene.id, combo);
+      setGuide(buildGuideConfig(options, combo, 'local'));
+      toast('已保存到本机；登录后会沿用或同步到账号');
+      return;
+    }
+    setGuideBusy(true);
+    try {
+      const saved = await publicApi.saveGuideConfig(scene.id, combo);
+      clearLocalGuide(scene.id);
+      setGuide(saved);
+      toast('我的导游已保存到账号');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '保存失败，请稍后重试', 'error');
+    } finally {
+      setGuideBusy(false);
+    }
+  }, [scene, user, guideOptionsState.data, toast]);
   useEffect(() => { window.scrollTo(0, 0); }, [page, scene?.id]);
 
   // 仅 Android 原生壳：输入法弹出时隐藏底部导航，避免键盘、底栏和输入框互相挤压。
@@ -107,9 +194,14 @@ export function VisitorShell() {
   );
 
   return (
-    <VisitorContext.Provider value={{ scenes: scenes ?? [], scene, sessionId, setSceneId: switchScene, reloadScenes: reload, scenesLoading: loading }}>
+    <VisitorContext.Provider value={{
+      scenes: scenes ?? [], scene, sessionId, setSceneId: switchScene, reloadScenes: reload,
+      scenesLoading: loading, guide: resolvedGuide, guideOptions: guideOptionsState.data ?? null,
+      guideBusy, applyGuide, reloadGuide,
+    }}>
       <div
         className="visitor-shell"
+        style={sceneThemeStyle(scene)}
         data-scene={scene?.id}
         data-page={page}
         data-native={isCapacitorNative() ? 'true' : undefined}
