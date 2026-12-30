@@ -9,7 +9,7 @@
 | 分支 | `feat/phase3-voice-import` |
 | PR 标题 | `feat: 完成第三阶段路线与手动定位、服务器端语音与资料自动导入` |
 | 变更基线 | `main` @ `025a5a0`（已包含第二阶段 PR #11；参见 [CR-2026-12-30-001](./CR-2026-12-30-phase2-guide-live2d.md)） |
-| 关联 PR | 提交后回填（本文件随 PR 更新） |
+| 关联 PR | [#12](https://github.com/SkydogRidic/VistaVoice/pull/12) |
 | 关联路线图 | [feature-roadmap.md](../feature-roadmap.md) 第三阶段（第 15–21 项） |
 
 ## 1. 背景与目标
