@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from app.db import connect, rows, session
 from app.security import optional_visitor, require_visitor
-from app.services import asr, chat, emotion as emotion_service, ratelimit, safety
+from app.services import asr, chat, emotion as emotion_service, guide, ratelimit, safety
 from app.services import trial as trial_service
 from app.services.llm import cited_nothing, generate_answer
 from app.services.retrieval import retrieve_for_answer, search
@@ -39,13 +39,18 @@ class SearchIn(BaseModel):
 
 
 class AskIn(SearchIn):
-    pass
+    persona_id: str | None = Field(default=None, max_length=80)
+    avatar_id: str | None = Field(default=None, max_length=80)
+    voice_id: str | None = Field(default=None, max_length=80)
 
 
 class ChatIn(SearchIn):
     session_id: str | None = Field(
         default=None, max_length=64, pattern=chat.SESSION_ID.pattern,
         description="多轮对话的标识：第一次不传，由响应给出；之后带上同一个值，导游就记得前面的对话")
+    persona_id: str | None = Field(default=None, max_length=80)
+    avatar_id: str | None = Field(default=None, max_length=80)
+    voice_id: str | None = Field(default=None, max_length=80)
 
 
 class FeedbackIn(BaseModel):
@@ -76,12 +81,15 @@ def _resolve_source(conn: sqlite3.Connection, request: Request, declared: str) -
 
 def _log_qa(conn: sqlite3.Connection, *, area_id: str, source: str, ip: str,
             question: str, answer: str | None, model: str, latency_ms: int,
-            hits: list[dict], session_id: str = "") -> int:
+            hits: list[dict], session_id: str = "", guest_user_id: int | None = None,
+            persona_id: str = "", avatar_id: str = "", voice_id: str = "") -> int:
     cur = conn.execute(
         """INSERT INTO qa_log
-           (area_id, source, ip, session_id, question, answer, model, latency_ms)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (area_id, source, ip, session_id, question, answer, model, latency_ms))
+           (area_id, source, ip, session_id, question, answer, model, latency_ms,
+            guest_user_id, persona_id, avatar_id, voice_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (area_id, source, ip, session_id, question, answer, model, latency_ms,
+         guest_user_id, persona_id, avatar_id, voice_id))
     qa_id = int(cur.lastrowid)
     if hits:
         conn.executemany(
@@ -155,8 +163,8 @@ def _finish_turn(qa_id: int, answer: str, model: str, latency_ms: int, hits: lis
 def public_areas():
     with session() as conn:
         # 只数生效版本里已审核通过的块，与检索认的范围一致
-        return rows(conn, """
-            SELECT a.id, a.name, a.tag, a.intro,
+        result = rows(conn, """
+            SELECT a.id, a.name, a.tag, a.intro, a.background_url, a.theme_color,
                    (SELECT COUNT(*) FROM attraction t WHERE t.area_id = a.id) AS attractions,
                    (SELECT COUNT(*) FROM knowledge_chunk c
                      JOIN knowledge_doc d ON d.id = c.doc_id
@@ -164,6 +172,9 @@ def public_areas():
                        AND c.chunking_version = d.chunking_version) AS chunks
             FROM scenic_area a ORDER BY a.created_at, a.id
         """)
+        for item in result:
+            item["background_url"] = guide.public_url(item.get("background_url"))
+        return result
 
 
 @router.get("/areas/{area_id}/attractions")
@@ -233,10 +244,17 @@ def public_ask(body: AskIn, request: Request,
     with session() as conn:
         area = _check_area(conn, body.area_id)
         started = time.perf_counter()
+        try:
+            guide_config, persona = guide.chat_persona(
+                conn, body.area_id, int(visitor["id"]) if visitor else None,
+                body.persona_id, body.avatar_id, body.voice_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        persona_prompt = guide.compose_persona_prompt(conn, persona, "ask")
         guard = safety.check_question(body.q)
         if guard["safe"]:
             hits = retrieve_for_answer(conn, body.area_id, body.q, top_k=body.top_k)
-            answer, model = generate_answer(body.q, hits)
+            answer, model = generate_answer(body.q, hits, persona_prompt=persona_prompt)
             answer = safety.filter_answer(answer)
         else:
             hits, answer, model = [], guard["answer"], "guard"
@@ -246,7 +264,11 @@ def public_ask(body: AskIn, request: Request,
             conn, area_id=body.area_id, source=source,
             ip=request.client.host if request.client else "",
             question=body.q, answer=answer, model=model,
-            latency_ms=latency, hits=hits)
+            latency_ms=latency, hits=hits,
+            guest_user_id=int(visitor["id"]) if visitor else None,
+            persona_id=guide_config.get("persona_id") or "",
+            avatar_id=guide_config.get("avatar_id") or "",
+            voice_id=guide_config.get("voice_id") or "")
         emotion = emotion_service.analyze(body.q)
         emotion_service.log_emotion(
             conn, area_id=body.area_id, qa_id=qa_id, session_id="",
@@ -265,6 +287,7 @@ def public_ask(body: AskIn, request: Request,
                 for hit in hits
             ],
             "took_ms": latency,
+            "guide": guide_config,
             # FR-05：给数字人一个表情与回话；3.3.2（4）：AI 生成内容标识
             "emotion": emotion,
             "ai_generated": True,
@@ -291,6 +314,13 @@ def public_ask_stream(body: ChatIn, request: Request,
         area = _check_area(conn, body.area_id)
         started = time.perf_counter()
         session_id = _resolve_session(body.session_id)
+        try:
+            guide_config, persona = guide.chat_persona(
+                conn, body.area_id, int(visitor["id"]) if visitor else None,
+                body.persona_id, body.avatar_id, body.voice_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        persona_prompt = guide.compose_persona_prompt(conn, persona, "chat")
         guard = safety.check_question(body.q)
         question_emotion = emotion_service.analyze(body.q)
         source = _resolve_source(conn, request, body.source)
@@ -301,14 +331,22 @@ def public_ask_stream(body: ChatIn, request: Request,
                 conn, area_id=body.area_id, source=source,
                 ip=request.client.host if request.client else "",
                 question=body.q, answer=None, model="stream",
-                latency_ms=0, hits=[], session_id=session_id)
+                latency_ms=0, hits=[], session_id=session_id,
+                guest_user_id=int(visitor["id"]) if visitor else None,
+                persona_id=guide_config.get("persona_id") or "",
+                avatar_id=guide_config.get("avatar_id") or "",
+                voice_id=guide_config.get("voice_id") or "")
         else:
             history = []
             qa_id = _log_qa(
                 conn, area_id=body.area_id, source=source,
                 ip=request.client.host if request.client else "",
                 question=body.q, answer=guard["answer"], model="guard",
-                latency_ms=0, hits=[], session_id=session_id)
+                latency_ms=0, hits=[], session_id=session_id,
+                guest_user_id=int(visitor["id"]) if visitor else None,
+                persona_id=guide_config.get("persona_id") or "",
+                avatar_id=guide_config.get("avatar_id") or "",
+                voice_id=guide_config.get("voice_id") or "")
         emotion_service.log_emotion(
             conn, area_id=body.area_id, qa_id=qa_id, session_id=session_id,
             emotion=question_emotion, text=body.q)
@@ -324,6 +362,7 @@ def public_ask_stream(body: ChatIn, request: Request,
                 "took_ms": int((time.perf_counter() - started) * 1000),
                 "emotion": question_emotion, "ai_generated": True,
                 "disclaimer": safety.AI_LABEL,
+                "guide": guide_config,
             })
         return StreamingResponse(
             guarded_stream(), media_type="text/event-stream",
@@ -335,7 +374,8 @@ def public_ask_stream(body: ChatIn, request: Request,
         model, finished = "extractive", False
         try:
             yield _sse("meta", {"qa_id": qa_id, "session_id": session_id})
-            for kind, payload in chat.stream_chat(body.q, history, search, area["name"]):
+            for kind, payload in chat.stream_chat(
+                    body.q, history, search, area["name"], persona_prompt=persona_prompt):
                 if kind == "delta":
                     parts.append(payload)
                     payload = {"text": payload}     # 线上格式：{"text": 增量}
@@ -369,6 +409,7 @@ def public_ask_stream(body: ChatIn, request: Request,
                 "emotion": question_emotion,
                 "ai_generated": True,
                 "disclaimer": safety.AI_LABEL,
+                "guide": guide_config,
             })
         except Exception:  # noqa: BLE001 生成异常不能留下半截日志或裸连接
             logger.exception("流式对话异常 qa_id=%s", qa_id)
@@ -408,7 +449,7 @@ def public_session(session_id: str, area_id: str):
     with session() as conn:
         _check_area(conn, area_id)
         return {"session_id": session_id, "area_id": area_id,
-                "turns": chat.session_turns(conn, session_id, area_id)}
+                "turns": chat.session_turns(conn, session_id, area_id, anonymous_only=True)}
 
 
 @router.post("/feedback", status_code=201)

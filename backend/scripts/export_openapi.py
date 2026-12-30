@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""导出冻结的 OpenAPI 契约到 docs/phase1/openapi.json。
+"""导出当前 OpenAPI 契约到 docs/phase2/openapi.json（第一阶段基线保留在 docs/phase1）。
 
 在 backend/ 目录运行：
     python scripts/export_openapi.py
@@ -17,7 +17,7 @@ from app.main import app  # noqa: E402
 
 
 def main() -> int:
-    out = ROOT.parent / "docs" / "phase1" / "openapi.json"
+    out = ROOT.parent / "docs" / "phase2" / "openapi.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     schema = app.openapi()
     schema["info"]["version"] = app.version

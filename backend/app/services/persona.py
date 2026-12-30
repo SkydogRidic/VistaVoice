@@ -210,6 +210,8 @@ def update_scene(conn: sqlite3.Connection, area_id: str, *,
 
 def scene_list(conn: sqlite3.Connection) -> list[dict]:
     """游客端场景列表：景区 + 场景设置 + 生效形象 + 可用知识块数。"""
+    from app.services import guide as guide_service
+
     ensure_area_defaults(conn)
     areas = rows(conn, "SELECT * FROM scenic_area ORDER BY created_at, id")
     result = []
@@ -225,10 +227,14 @@ def scene_list(conn: sqlite3.Connection) -> list[dict]:
         result.append({
             "id": area["id"], "name": area["name"], "tag": area["tag"],
             "intro": area["intro"],
+            "background_url": guide_service.public_url(area.get("background_url")),
+            "theme_color": area.get("theme_color") or "",
             "enabled": bool(setting["enabled"]),
             "scene_label": setting["scene_label"] or area["name"],
             "welcome_text": setting["welcome_text"] or avatar["welcome_text"],
             "avatar": avatar,
+            # 第二阶段：游客当前生效的形象/声线/性格（默认组合；登录游客的已保存配置走 guide-config）
+            "guide": guide_service.effective_guide(conn, area["id"]),
             "chunks": int(chunks),
         })
     return result

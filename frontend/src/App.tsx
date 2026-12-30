@@ -10,12 +10,14 @@ import { RoutePlanPage as RoutePlan } from './visitor/RoutePlan';
 import { Locate } from './visitor/Locate';
 import { Attraction } from './visitor/Attraction';
 import { Me } from './visitor/Me';
+import { Guide } from './visitor/Guide';
 import { EntryPage } from './EntryPage';
 import { ServerSettingsPage } from './components/ServerSettings';
 import { isCapacitorNative } from './api/http';
 
 const Dashboard = lazy(() => import('./admin/Dashboard').then(m => ({ default: m.Dashboard })));
 const Knowledge = lazy(() => import('./admin/Knowledge').then(m => ({ default: m.Knowledge })));
+const Scenic = lazy(() => import('./admin/Scenic').then(m => ({ default: m.Scenic })));
 const AvatarConfig = lazy(() => import('./admin/AvatarConfig').then(m => ({ default: m.AvatarConfig })));
 const Models = lazy(() => import('./admin/Models').then(m => ({ default: m.Models })));
 const Skills = lazy(() => import('./admin/Skills').then(m => ({ default: m.Skills })));
@@ -57,6 +59,7 @@ export function App() {
           <Route path="route" element={<RoutePlan />} />
           <Route path="locate" element={<Locate />} />
           <Route path="me" element={<Me />} />
+          <Route path="guide" element={<Guide />} />
           <Route path="poi/:attractionId" element={<Attraction />} />
         </Route>
 
@@ -72,6 +75,7 @@ export function App() {
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="knowledge" element={<Knowledge />} />
+          <Route path="scenic" element={<Scenic />} />
           <Route path="avatar" element={<AvatarConfig />} />
           <Route path="voices" element={<Voices />} />
           <Route path="skills" element={<Skills />} />

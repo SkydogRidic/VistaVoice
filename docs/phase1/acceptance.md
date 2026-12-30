@@ -51,7 +51,7 @@ $env:VV_TEST_PG_URL = "postgresql://vistavoice:vistavoice@127.0.0.1:5432/vistavo
 
 ## 1. 数据与契约
 
-- [ ] `docs/phase1/openapi.json` 可重新导出，包含 92 条路径；
+- [ ] `docs/phase1/openapi.json` 保持第一阶段冻结基线（92 条路径）；第二阶段起 `backend/scripts/export_openapi.py` 导出当前契约到 `docs/phase2/openapi.json`；
 - [ ] `frontend/src/api/schema.d.ts` 由 OpenAPI 生成且为最新；
 - [ ] 新字段/枚举/错误码与 [contracts.md](./contracts.md) 一致；
 - [ ] PostgreSQL 表约束与 [data-model.md](./data-model.md) 一致。

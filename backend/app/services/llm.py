@@ -298,7 +298,8 @@ def ping() -> str:
 
 
 def generate_answer(question: str, hits: list[dict],
-                    skill_prompt: str | None = None) -> tuple[str, str]:
+                    skill_prompt: str | None = None,
+                    persona_prompt: str | None = None) -> tuple[str, str]:
     """返回 (答案, 使用模型标识)。未配置或调用失败时自动降级为抽取式。
 
     一块资料都没检索到时也会问模型：游客说“在吗”“谢谢”，导游该回话，而不是回一句“没找到资料”；
@@ -316,7 +317,8 @@ def generate_answer(question: str, hits: list[dict],
             except Exception:  # noqa: BLE001 技能只是风格补充
                 logger.exception("读取启用技能失败")
                 skill_prompt = ""
-        answer = to_plain_text(_chat(settings, build_messages(question, hits, skill_prompt)))
+        answer = to_plain_text(_chat(settings, build_messages(
+            question, hits, skill_prompt, persona_prompt=persona_prompt)))
         if not answer:
             logger.warning("大模型返回了空回答，降级为抽取式回答")
         elif hits or is_acceptable_without_material(question, answer):

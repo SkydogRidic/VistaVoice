@@ -281,7 +281,12 @@ def activate_voice(voice_id: str, body: VoiceAssignIn,
 def delete_voice(voice_id: str, _: dict = Depends(require_role("admin"))):
     with session() as conn:
         try:
-            return voice.delete_voice(conn, voice_id)
+            result = voice.delete_voice(conn, voice_id)
+            from app.services import guide
+            conn.execute(
+                "DELETE FROM area_material WHERE kind='voice' AND material_id=?", (voice_id,))
+            guide.reconcile_defaults(conn)
+            return result
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from None
         except voice.VoiceError as exc:

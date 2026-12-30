@@ -61,7 +61,8 @@ def test_pg_date_translation_and_trial_concurrency():
         trial.set_daily_limit(conn, 5, actor="pytest-pg")
         conn.commit()
         today = conn.execute(
-            "SELECT COUNT(*) FROM system_setting WHERE date(updated_at)=date('now','localtime')"
+            "SELECT COUNT(*) FROM system_setting "
+            "WHERE key='trial.daily_limit' AND date(updated_at)=date('now','localtime')"
         ).fetchone()[0]
         assert int(today) == 1
 

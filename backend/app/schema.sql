@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS scenic_area (
     tag         TEXT    DEFAULT '',            -- 一句话标签（游客端选择页展示）
     level       TEXT    DEFAULT '',            -- 等级，如 国家AAAAA级
     intro       TEXT    DEFAULT '',            -- 简介
+    background_url TEXT NOT NULL DEFAULT '',   -- 景区背景图（/media/... 相对路径或 PUBLIC_BASE_URL 地址）
+    theme_color    TEXT NOT NULL DEFAULT '',   -- 景区主题色（#RRGGBB，空串表示使用内置主题）
     created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
@@ -474,3 +476,19 @@ CREATE TABLE IF NOT EXISTS area_default_guide (
     persona_id TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
+
+-- ============================================================
+-- 第二阶段：游客“我的导游”配置（按账号 + 景区保存；匿名只存本机）
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS guest_guide_config (
+    guest_user_id INTEGER NOT NULL REFERENCES guest_user(id) ON DELETE CASCADE,
+    area_id       TEXT NOT NULL REFERENCES scenic_area(id) ON DELETE CASCADE,
+    avatar_id     TEXT NOT NULL,
+    voice_id      TEXT NOT NULL DEFAULT '',
+    persona_id    TEXT NOT NULL,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at    TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (guest_user_id, area_id)
+);
+CREATE INDEX IF NOT EXISTS idx_guest_guide_area ON guest_guide_config(area_id);

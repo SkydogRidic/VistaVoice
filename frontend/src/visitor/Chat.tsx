@@ -5,7 +5,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { publicApi, type TrialQuota } from '../api/endpoints';
 import { ApiError } from '../api/http';
 import { streamAsk } from '../api/sse';
-import type { AskDone, ChunkDetail, Citation, Hit } from '../api/types';
+import type {
+  AskDone, ChatHistoryItem, ChatHistoryTurn, ChunkDetail, Citation, Hit,
+} from '../api/types';
 import { DigitalHumanStage, type SpeakRequest } from '../avatar/DigitalHumanStage';
 import type { AvatarState, Emotion } from '../avatar/types';
 import { Modal } from '../components/Modal';
@@ -69,15 +71,34 @@ function mapEmotion(emotion?: string): Emotion {
   }
 }
 
+function turnsToMessages(turns: ChatHistoryTurn[]): ChatMsg[] {
+  return turns.flatMap((turn) => [
+    { id: msgSeq++, role: 'user' as const, text: turn.question },
+    {
+      id: msgSeq++, role: 'assistant' as const, text: turn.answer,
+      qaId: turn.qa_id, citations: turn.citations,
+    },
+  ]);
+}
+
 export function Chat() {
-  const { scene, sessionId } = useVisitor();
+  const { scene, sessionId: contextSessionId, guide } = useVisitor();
   const { user } = useVisitorAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
 
   const avatar = scene?.avatar;
-  const welcome = avatar?.welcome_text || scene?.welcome_text || '您好，我是您的景区讲解员，有什么想了解的？';
+  const guideAvatar = guide?.avatar;
+  const avatarName = guideAvatar?.name || avatar?.name || '景区讲解员';
+  // 自动播放“回答语音”沿用既有 /voice/audio（绑定旧形象配置的声线）；
+  // 第二阶段只保证“我的导游”的声线试听，回答语音合成在第三阶段统一接入所选声线。
+  const hasVoice = Boolean(avatar?.voice);
+  const welcome = guide && scene
+    ? `你好呀，我是${scene.name}的 AI 导游${avatarName}${guide.persona ? `，今天由「${guide.persona.name}」陪你聊` : ''}。想先了解哪一处景点，或者要我帮你规划路线？`
+    : (avatar?.welcome_text || scene?.welcome_text || '您好，我是您的景区讲解员，有什么想了解的？');
+  const [historySessionId, setHistorySessionId] = useState<string | null>(null);
+  const sessionId = historySessionId ?? contextSessionId;
 
   const [messages, setMessages] = useState<ChatMsg[]>(() => [{ id: msgSeq++, role: 'assistant', text: welcome }]);
   const [input, setInput] = useState('');
@@ -111,6 +132,10 @@ export function Chat() {
   const [proactiveBusy, setProactiveBusy] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [quotaVersion, setQuotaVersion] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyItems, setHistoryItems] = useState<ChatHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyBusyId, setHistoryBusyId] = useState('');
 
   const { data: attractions } = useApi(() => (scene ? publicApi.attractions(scene.id) : Promise.resolve([])), [scene?.id]);
   const quotaState = useApi(() => publicApi.trialQuota(), [user?.id, quotaVersion]);
@@ -119,6 +144,10 @@ export function Chat() {
   const abortRef = useRef<AbortController | null>(null);
   const lastQuestionRef = useRef('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const messagesCountRef = useRef(0);
+  const welcomeRef = useRef(welcome);
+  messagesCountRef.current = messages.length;
+  welcomeRef.current = welcome;
   const pendingSpeechMsgRef = useRef<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recorderStreamRef = useRef<MediaStream | null>(null);
@@ -201,6 +230,16 @@ export function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene?.id]);
 
+  useEffect(() => {
+    // 账号配置/默认组合在对话页打开后异步加载完成时，只有欢迎语的新对话同步换成本次所选导游。
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0]?.role === 'assistant' && prev[0].text !== welcome) {
+        return [{ ...prev[0], text: welcome }];
+      }
+      return prev;
+    });
+  }, [welcome]);
+
   const patch = (id: number, updater: Partial<ChatMsg> | ((msg: ChatMsg) => Partial<ChatMsg>)) => {
     setMessages((prev) => prev.map((msg) => (msg.id === id ? { ...msg, ...(typeof updater === 'function' ? updater(msg) : updater) } : msg)));
   };
@@ -216,6 +255,109 @@ export function Chat() {
       setChunkLoading(false);
     }
   };
+
+  const loadHistoryList = async () => {
+    if (!scene || !user) return;
+    setHistoryLoading(true);
+    try {
+      const res = await publicApi.chatHistory(scene.id);
+      setHistoryItems(res.items);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '历史记录加载失败', 'error');
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const openHistory = () => {
+    if (!user) {
+      setAuthOpen(true);
+      toast('登录后可以查看跨设备的聊天记录', 'info');
+      return;
+    }
+    setHistoryOpen(true);
+    void loadHistoryList();
+  };
+
+  const loadHistorySession = async (item: ChatHistoryItem) => {
+    if (!scene || busy) return;
+    setHistoryBusyId(item.session_id);
+    try {
+      const res = await publicApi.chatHistoryTurns(item.session_id, scene.id);
+      abortRef.current?.abort();
+      pendingSpeechMsgRef.current = null;
+      setSpeakRequest(null);
+      setBusy(false);
+      setStageState('idle');
+      setEmotion('happy');
+      setHistorySessionId(item.session_id);
+      setMessages([
+        { id: msgSeq++, role: 'assistant', text: welcomeRef.current },
+        ...turnsToMessages(res.turns),
+      ]);
+      setHistoryOpen(false);
+      toast(`已载入 ${res.turns.length} 轮历史对话`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '历史对话加载失败', 'error');
+    } finally {
+      setHistoryBusyId('');
+    }
+  };
+
+  const removeHistory = async (item: ChatHistoryItem) => {
+    if (!scene) return;
+    if (!window.confirm('删除这段聊天记录？删除后不可恢复。')) return;
+    setHistoryBusyId(item.session_id);
+    try {
+      await publicApi.deleteChatHistory(item.session_id, scene.id);
+      setHistoryItems((prev) => prev.filter((row) => !(
+        row.session_id === item.session_id && row.area_id === item.area_id)));
+      if (sessionId === item.session_id) {
+        setHistorySessionId(null);
+        setSpeakRequest(null);
+        setBusy(false);
+        setStageState('idle');
+        setMessages([{ id: msgSeq++, role: 'assistant', text: welcomeRef.current }]);
+      }
+      toast('聊天记录已删除');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '删除失败，请稍后重试', 'error');
+    } finally {
+      setHistoryBusyId('');
+    }
+  };
+
+  useEffect(() => {
+    setHistorySessionId(null);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || !scene) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await publicApi.chatHistory(scene.id);
+        if (!alive) return;
+        setHistoryItems(res.items);
+        const latest = res.items[0];
+        // 新对话里已经有内容时不覆盖；重开 APP/换设备且只有欢迎语时恢复最近一段。
+        if (!latest || messagesCountRef.current > 1) return;
+        const detail = await publicApi.chatHistoryTurns(latest.session_id, scene.id);
+        if (!alive || messagesCountRef.current > 1) return;
+        setHistorySessionId(latest.session_id);
+        setMessages([
+          { id: msgSeq++, role: 'assistant', text: welcomeRef.current },
+          ...turnsToMessages(detail.turns),
+        ]);
+      } catch {
+        /* 历史加载失败不阻塞新的文字对话 */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene?.id, user?.id]);
 
   const send = async (raw: string) => {
     const question = raw.trim();
@@ -249,7 +391,10 @@ export function Chat() {
 
     try {
       await streamAsk(
-        { q: question, area_id: scene.id, session_id: sessionId, top_k: 5 },
+        {
+          q: question, area_id: scene.id, session_id: sessionId, top_k: 5,
+          persona_id: guide?.persona_id || undefined,
+        },
         {
           onMeta: (meta) => {
             setMessages((prev) => prev.map((msg) => (msg.id === assistantId ? { ...msg, qaId: meta.qa_id } : msg)));
@@ -260,7 +405,7 @@ export function Chat() {
             patch(assistantId, (msg) => ({ text: msg.text + text }));
           },
           onDone: (done: AskDone) => {
-            const willSpeak = Boolean(done.answer) && Boolean(user);
+            const willSpeak = Boolean(done.answer) && Boolean(user) && hasVoice;
             patch(assistantId, {
               text: done.answer || '（未生成回答）',
               streaming: false,
@@ -357,6 +502,10 @@ export function Chat() {
     if (!user) {
       setAuthOpen(true);
       toast('登录后才能播放讲解语音', 'info');
+      return;
+    }
+    if (!hasVoice) {
+      toast('当前景区还没有可用的声线，暂时只能查看文字讲解', 'info');
       return;
     }
     pendingSpeechMsgRef.current = null;
@@ -615,11 +764,13 @@ export function Chat() {
             scene={{
               areaId: scene.id,
               areaName: scene.name,
-              avatarName: avatar?.name ?? '景区讲解员',
+              avatarName,
               welcomeText: welcome,
-              appearance: avatar?.appearance,
+              appearance: guideAvatar?.id || avatar?.appearance,
               outfit: avatar?.outfit,
-              voice: avatar?.voice ?? null,
+              modelUrl: guideAvatar?.model_url,
+              previewUrl: guideAvatar?.preview_url,
+              voice: guide?.voice ?? avatar?.voice ?? null,
             }}
             state={stageState}
             emotion={emotion}
@@ -644,17 +795,21 @@ export function Chat() {
 
         <section className="chat-panel" aria-label="导游对话">
           <div className="chat-panel-head">
-            <h2>与{avatar?.name ?? '讲解员'}对话</h2>
+            <h2>与{avatarName}对话</h2>
             <span className="availability stage-state" role="status">{stageState === 'idle' ? <i/> : <Wave/>}{stateChip}</span>
             <button className="proactive" onClick={triggerProactive} disabled={proactiveBusy || busy || !!proactive}>
               <Icon name="lotus" size={18}/>{proactiveBusy ? '准备中…' : '随便听听'}
+            </button>
+            <button type="button" className="proactive history-btn" onClick={openHistory}
+              title={user ? `当前使用「${guide?.persona?.name ?? '默认性格'}」` : '登录后查看跨设备历史'}>
+              <Icon name="clock" size={18}/>历史
             </button>
           </div>
 
           <div className="messages" role="log">
             {messages.map((msg) => (
               <div className={`msg ${msg.role}`} key={msg.id}>
-                <span className="msg-role" aria-label={msg.role === 'user' ? '你' : avatar?.name ?? '讲解员'}>
+                <span className="msg-role" aria-label={msg.role === 'user' ? '你' : avatarName}>
                   <Icon name={msg.role === 'user' ? 'user' : 'lotus'} size={22}/>
                 </span>
                 <div className={`bubble ${isPendingMessage(msg) ? 'streaming' : ''}`}>
@@ -800,7 +955,7 @@ export function Chat() {
               className="textarea"
               rows={1}
               aria-label="输入问题"
-              placeholder={`想问${avatar?.name ?? '讲解员'}什么？`}
+              placeholder={`想问${avatarName}什么？`}
               value={input}
               disabled={busy}
               onChange={(event) => setInput(event.target.value)}
@@ -838,6 +993,42 @@ export function Chat() {
           <p style={{ color: 'var(--muted)' }}>加载中…</p>
         ) : (
           <p style={{ whiteSpace: 'pre-wrap', fontSize: 14, lineHeight: 1.8 }}>{activeChunk?.content}</p>
+        )}
+      </Modal>
+
+      <Modal
+        open={historyOpen}
+        title="聊天历史"
+        sub={`${scene.name} · 登录账号的对话按景区保存，换设备登录后也会出现在这里`}
+        onClose={() => setHistoryOpen(false)}
+        wide
+      >
+        {historyLoading ? (
+          <p style={{ color: 'var(--muted)' }}>正在加载历史记录…</p>
+        ) : historyItems.length === 0 ? (
+          <p style={{ color: 'var(--muted)' }}>还没有已保存的聊天记录。登录后发送的问题会出现在这里。</p>
+        ) : (
+          <div className="history-list">
+            {historyItems.map((item) => (
+              <div
+                key={`${item.area_id}:${item.session_id}`}
+                className={`history-item ${sessionId === item.session_id ? 'active' : ''}`}
+              >
+                <button type="button" className="history-main" disabled={busy || !!historyBusyId}
+                  onClick={() => void loadHistorySession(item)}>
+                  <b>{item.last_question || '（无问题）'}</b>
+                  <span>
+                    {item.turns} 轮 · {item.updated_at || item.started_at}
+                    {sessionId === item.session_id ? ' · 当前对话' : ''}
+                  </span>
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm"
+                  disabled={!!historyBusyId} onClick={() => void removeHistory(item)}>
+                  {historyBusyId === item.session_id ? '处理中…' : '删除'}
+                </button>
+              </div>
+            ))}
+          </div>
         )}
       </Modal>
 

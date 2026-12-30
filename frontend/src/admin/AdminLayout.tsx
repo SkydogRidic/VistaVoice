@@ -7,6 +7,7 @@ import { useTheme } from '../lib/theme';
 const NAV: { section: Section; path: string; label: string; icon: IconName }[] = [
   { section: 'dashboard', path: '/admin/dashboard', label: '运营总览', icon: 'grid' },
   { section: 'knowledge', path: '/admin/knowledge', label: '知识库', icon: 'book' },
+  { section: 'scenic', path: '/admin/scenic', label: '景区与素材', icon: 'mountain' },
   { section: 'avatar', path: '/admin/avatar', label: '数字人', icon: 'user' },
   { section: 'voices', path: '/admin/voices', label: '声音库', icon: 'sound' },
   { section: 'skills', path: '/admin/skills', label: '技能与人设', icon: 'chat' },
@@ -19,6 +20,7 @@ const NAV: { section: Section; path: string; label: string; icon: IconName }[] =
 const TITLES: Record<string, string> = {
   '/admin/dashboard': '运营总览',
   '/admin/knowledge': '知识库管理',
+  '/admin/scenic': '景区与素材',
   '/admin/avatar': '数字人配置',
   '/admin/voices': '声音库',
   '/admin/skills': '技能与人设',

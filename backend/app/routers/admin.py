@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import shutil
 import sqlite3
 import time
 from pathlib import Path
@@ -277,6 +278,7 @@ def list_areas(_: str = Depends(require_admin)):
     with session() as conn:
         return rows(conn, """
             SELECT a.id, a.name, a.tag, a.level, a.intro, a.created_at,
+                   a.background_url, a.theme_color,
                    (SELECT COUNT(*) FROM attraction t WHERE t.area_id = a.id) AS attractions,
                    (SELECT COUNT(*) FROM knowledge_doc d WHERE d.area_id = a.id) AS docs,
                    (SELECT COUNT(*) FROM knowledge_chunk c
@@ -306,6 +308,9 @@ def create_area(body: AreaIn, _: str = Depends(require_admin)):
             "INSERT INTO scenic_area (id, name, tag) VALUES (?, ?, ?)",
             (area_id, name, body.tag.strip()))
         ensure_area_defaults(conn, area_id)   # 新景区立即有默认形象与场景配置
+        from app.services import guide
+        guide.ensure_area_materials(conn, area_id)
+        guide.ensure_default_guide(conn, area_id)
         found = conn.execute(
             "SELECT * FROM scenic_area WHERE id = ?", (area_id,)).fetchone()
         data = dict(found)
@@ -351,6 +356,7 @@ def delete_area(area_id: str, _: str = Depends(require_admin)):
         conn.execute("DELETE FROM scene_setting WHERE area_id=?", (area_id,))
         conn.execute("DELETE FROM area_material WHERE area_id=?", (area_id,))
         conn.execute("DELETE FROM area_default_guide WHERE area_id=?", (area_id,))
+        conn.execute("DELETE FROM guest_guide_config WHERE area_id=?", (area_id,))
         conn.execute("DELETE FROM visitor_pref WHERE area_id=?", (area_id,))
         conn.execute(
             """DELETE FROM scene_switch_log WHERE to_area_id=? OR from_area_id=?""",
@@ -363,6 +369,7 @@ def delete_area(area_id: str, _: str = Depends(require_admin)):
         name = Path(doc["source_file"] or "").name
         if name:
             (upload_dir / f"{doc['id']}_{name}").unlink(missing_ok=True)
+    shutil.rmtree(upload_dir / "areas" / area_id, ignore_errors=True)
     return {"deleted": area_id, "docs": len(docs)}
 
 

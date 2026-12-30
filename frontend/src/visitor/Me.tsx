@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Art';
 import { useToast } from '../components/Toast';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
@@ -12,7 +13,8 @@ import {
 
 export function Me() {
   const { user, logout } = useVisitorAuth();
-  const { scene, scenes, setSceneId } = useVisitor();
+  const { scene, scenes, setSceneId, guide } = useVisitor();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -167,6 +169,23 @@ export function Me() {
       ) : null}
 
       {sceneCard}
+
+      {scene && guide ? (
+        <section className="me-card me-guide-card">
+          <div className="me-card-head">
+            <h2>我的导游</h2>
+            <span className="me-note">{scene.name}</span>
+          </div>
+          <p className="me-guide-summary">
+            {guide.avatar?.name || '未选择形象'}
+            {guide.persona ? ` · ${guide.persona.name}` : ''}
+            {guide.voice ? ` · ${guide.voice.name}` : ' · 暂无可用声线'}
+          </p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate('/visitor/guide')}>
+            配置我的导游
+          </button>
+        </section>
+      ) : null}
 
       <VisitorAuthDialog open={authOpen} onClose={() => setAuthOpen(false)} initialMode={authMode} />
     </div>

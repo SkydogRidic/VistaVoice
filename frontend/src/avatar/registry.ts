@@ -15,7 +15,9 @@ import type { DigitalHumanAdapter, DigitalHumanFactory } from './types';
  */
 const providers: Record<string, DigitalHumanFactory> = {
   placeholder: (options) => createPlaceholderAvatar({ speed: options.speed }),
-  live2d: (options) => createLive2dAvatar({ modelUrl: options.modelUrl }),
+  live2d: (options) => createLive2dAvatar({
+    modelUrl: options.modelUrl, quality: options.quality,
+  }),
 };
 
 /** 运行时切换用的 localStorage key，优先级低于显式传入的 kind。 */
@@ -76,7 +78,7 @@ export function listDigitalHumans(): string[] {
 
 export function createDigitalHuman(
   kind?: string,
-  options: { speed?: number; modelUrl?: string } = {},
+  options: { speed?: number; modelUrl?: string; quality?: 'low' | 'high' } = {},
 ): DigitalHumanAdapter {
   const requested = kind ?? readRuntimeKind() ?? (import.meta.env.VITE_DIGITAL_HUMAN as string | undefined);
   const resolved = requested && requested !== 'auto'
@@ -87,5 +89,7 @@ export function createDigitalHuman(
   if (!providers[resolved] && resolved !== 'placeholder') {
     console.warn(`[digital-human] 未注册的渲染器 "${resolved}"，已回退到 placeholder`);
   }
-  return factory({ speed: options.speed ?? 1, modelUrl: options.modelUrl });
+  return factory({
+    speed: options.speed ?? 1, modelUrl: options.modelUrl, quality: options.quality,
+  });
 }

@@ -187,6 +187,11 @@ def _voice_payload(row: sqlite3.Row | dict) -> dict:
     data = dict(row)
     data["authorized"] = bool(data.get("authorized"))
     data["sample_attached"] = bool(data.get("sample_file"))
+    data["enabled"] = bool(data.get("enabled", 1))
+    if str(data.get("provider") or "") == LOCAL_PROVIDER:
+        data["usage"], data["usage_label"] = "test", "本机测试"
+    else:
+        data["usage"], data["usage_label"] = "production", "对外/手动验证"
     data.pop("sample_file", None)
     return data
 
@@ -650,13 +655,36 @@ def synthesize(text: str, voice: dict, speed: float = 1.0,
         raise VoiceError(f"文本最长 {max_chars} 字", 422)
     if voice.get("status") != "ready":
         raise VoiceError("这个音色还没有就绪，暂时不能试听")
-    if voice.get("provider") == LOCAL_PROVIDER:
-        return _synthesize_local(text, voice, speed=speed)
-    return _synthesize_remote(text, voice, speed=speed, fmt=fmt)
+    from app.services.tts_providers import provider_for
+    return provider_for(voice).synthesize(text, voice, speed=speed, fmt=fmt)
+
+
+def update_voice(conn: sqlite3.Connection, voice_id: str, *,
+                 name: str | None = None, enabled: bool | None = None) -> dict:
+    """启停/改名声线；停用后游客目录立即不可见，调用方随后修复景区默认组合。"""
+    found = conn.execute("SELECT * FROM voice_profile WHERE id=?", (voice_id,)).fetchone()
+    if not found:
+        raise LookupError("音色不存在")
+    updates, params = [], []
+    if name is not None:
+        cleaned = str(name).strip()[:80]
+        if not cleaned:
+            raise VoiceError("声线名称不能为空", 422)
+        updates.append("name=?")
+        params.append(cleaned)
+    if enabled is not None:
+        updates.append("enabled=?")
+        params.append(1 if enabled else 0)
+    if updates:
+        updates.append("updated_at=datetime('now','localtime')")
+        params.append(voice_id)
+        conn.execute(f"UPDATE voice_profile SET {', '.join(updates)} WHERE id=?", params)
+    return _voice_payload(conn.execute(
+        "SELECT * FROM voice_profile WHERE id=?", (voice_id,)).fetchone())
 
 
 def list_ready(conn: sqlite3.Connection) -> list[dict]:
-    return [item for item in list_voices(conn) if item["status"] == "ready"]
+    return [item for item in list_voices(conn) if item["status"] == "ready" and item["enabled"]]
 
 
 def voice_for_runtime(conn: sqlite3.Connection, voice_ref: str) -> dict | None:
@@ -664,11 +692,13 @@ def voice_for_runtime(conn: sqlite3.Connection, voice_ref: str) -> dict | None:
     if not voice_ref:
         return None
     found = conn.execute(
-        "SELECT id, name, provider, model, speaker_id, status FROM voice_profile WHERE id=?",
+        "SELECT id, name, provider, model, speaker_id, status, enabled "
+        "FROM voice_profile WHERE id=?",
         (voice_ref,)).fetchone()
-    if not found or found["status"] != "ready":
+    if not found or found["status"] != "ready" or not int(found["enabled"] or 0):
         return None
     item = dict(found)
+    item.pop("enabled", None)
     item["language"] = "zh"
     return item
 
@@ -678,6 +708,8 @@ def assign_to_active_avatar(conn: sqlite3.Connection, voice_id: str, area_id: st
     with_voice = get_voice(conn, voice_id)
     if with_voice["status"] != "ready":
         raise VoiceError("音色还没有就绪，不能设为当前讲解音色")
+    if not with_voice.get("enabled", True):
+        raise VoiceError("音色已停用，不能设为当前讲解音色")
     avatar = conn.execute(
         """SELECT id FROM avatar_config
            WHERE area_id=? AND status='active' ORDER BY id DESC LIMIT 1""",

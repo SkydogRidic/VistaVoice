@@ -328,8 +328,25 @@ export function Voices() {
     }
   };
 
+  const toggleEnabled = async (item: VoiceInfo) => {
+    const enabled = item.enabled !== false;
+    setBusyVoice(item.id);
+    try {
+      await adminApi.patchVoice(item.id, { enabled: !enabled });
+      toast(enabled
+        ? `已停用「${item.name}」：游客端不可选，相关景区默认声线会自动切换`
+        : `已启用「${item.name}」`);
+      voices.reload();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '更新声线状态失败', 'error');
+    } finally {
+      setBusyVoice(null);
+    }
+  };
+
   const renderVoiceCard = (item: VoiceInfo) => {
     const local = item.provider.startsWith('local_');
+    const enabled = item.enabled !== false;
     const current = item.id === activeVoiceId;
     return (
       <section className="admin-card" key={item.id} style={current ? { borderColor: 'rgba(52,211,153,.65)' } : undefined}>
@@ -339,6 +356,8 @@ export function Voices() {
               <b style={{ fontSize: 15 }}>{item.name}</b>
               <span className={`chip ${item.status === 'ready' ? '' : item.status === 'failed' ? 'gold' : 'muted'}`}>{statusLabel(item.status)}</span>
               <span className="chip muted">{sourceLabel(item)}</span>
+              <span className="chip muted">{item.usage_label || (local ? '本机测试' : '对外/手动验证')}</span>
+              {!enabled ? <span className="chip gold">已停用 · 游客不可选</span> : null}
               {current ? <span className="chip">当前景区正在使用</span> : null}
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.7 }}>
@@ -385,6 +404,15 @@ export function Voices() {
                 ) : null}
               </>
             ) : null}
+            <button
+              type="button"
+              className="admin-btn admin-btn-sm"
+              disabled={busyVoice === item.id}
+              title="停用后不会出现在游客可选列表，也不会作为景区默认声线"
+              onClick={() => void toggleEnabled(item)}
+            >
+              {enabled ? '停用' : '启用'}
+            </button>
             <button
               type="button"
               className="admin-btn admin-btn-sm danger"

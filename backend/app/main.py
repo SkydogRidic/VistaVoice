@@ -13,10 +13,13 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import get_config
 from app.db import database_url, init_db, is_postgres, session
-from app.routers import admin, admin_ext, admin_guests, auth, ops, public, visitor
+from app.routers import (
+    admin, admin_ext, admin_guide, admin_guests, auth, guide_public, ops, public, visitor,
+)
 from app.security import verify_token
 from app.services import accounts, local_tts_launcher, ratelimit
 from app.services.embedding import embedding_info
@@ -70,6 +73,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 上传媒体（景区背景图等）统一走 /media/<相对路径>；目录由 VV_UPLOAD_DIR 配置。
+_media_dir = Path(get_config().app.upload_dir)
+_media_dir.mkdir(parents=True, exist_ok=True)
+app.mount("/media", StaticFiles(directory=str(_media_dir)), name="media")
+
+
+@app.middleware("http")
+async def media_cache_headers(request: Request, call_next):
+    """景区背景等静态媒体允许客户端缓存 1 天。"""
+    response = await call_next(request)
+    if request.scope.get("path", "").startswith("/media/") and response.status_code == 200:
+        response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    return response
 
 
 @app.middleware("http")
@@ -128,11 +145,13 @@ async def api_version_alias(request: Request, call_next):
 
 app.include_router(admin.router)
 app.include_router(admin_ext.router)
+app.include_router(admin_guide.router)
 app.include_router(admin_guests.router)
 app.include_router(auth.router)
 app.include_router(ops.router)
 app.include_router(public.router)
 app.include_router(visitor.router)
+app.include_router(guide_public.router)
 
 
 @app.get("/health")

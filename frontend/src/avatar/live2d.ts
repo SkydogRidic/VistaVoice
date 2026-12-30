@@ -43,8 +43,11 @@ interface MotionRef {
   index: number;
 }
 
-export function createLive2dAvatar(options: { modelUrl?: string } = {}): DigitalHumanAdapter {
+export function createLive2dAvatar(options: {
+  modelUrl?: string; quality?: 'low' | 'high';
+} = {}): DigitalHumanAdapter {
   const modelUrl = options.modelUrl || DEFAULT_AVATAR_PRESET.modelUrl;
+  const lowQuality = options.quality === 'low';
   let host: HTMLElement | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let chip: HTMLDivElement | null = null;
@@ -197,6 +200,8 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
 
   const tick = () => {
     if (!app || !model || destroyed) return;
+    // 切到后台时不做口型计算与参数更新，回到前台自动恢复。
+    if (typeof document !== 'undefined' && document.hidden) return;
     let raw = 0;
     if (activeAnalyser) {
       if (!samples || samples.length !== activeAnalyser.fftSize) samples = new Float32Array(activeAnalyser.fftSize);
@@ -235,11 +240,13 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
       const rect = container.getBoundingClientRect();
       const width = Math.max(1, Math.floor(rect.width || 1));
       const height = Math.max(1, Math.floor(rect.height || 1));
-      const resolution = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+      const resolution = lowQuality ? 1 : Math.min(2, Math.max(1, window.devicePixelRatio || 1));
       app = new PIXI.Application({
-        view: canvas, width, height, backgroundAlpha: 0, antialias: true,
+        view: canvas, width, height, backgroundAlpha: 0, antialias: !lowQuality,
         autoDensity: true, resolution, sharedTicker: true,
       });
+      if (lowQuality) app.ticker.maxFPS = 20;
+      canvas.dataset.quality = lowQuality ? 'low' : 'high';
       try {
         const loaded = await Live2DModel.from(modelUrl, { autoInteract: false });
         if (destroyed) {
@@ -286,6 +293,7 @@ export function createLive2dAvatar(options: { modelUrl?: string } = {}): Digital
       } catch (error) {
         setChip(`Live2D 加载失败：${error instanceof Error ? error.message.slice(0, 80) : '未知错误'}`, 'warn');
         if (canvas) canvas.dataset.rendererError = '1';
+        throw error;
       }
     },
 

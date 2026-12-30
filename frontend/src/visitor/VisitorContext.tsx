@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Scene } from '../api/types';
+import type { GuideComboInput, GuideConfig, GuideOptions, Scene } from '../api/types';
 
 export interface VisitorContextValue {
   scenes: Scene[];
@@ -8,6 +8,12 @@ export interface VisitorContextValue {
   setSceneId: (areaId: string) => void;
   reloadScenes: () => void;
   scenesLoading: boolean;
+  /** 当前景区生效的“我的导游”组合（登录为账号配置，匿名为本机临时选择/景区默认） */
+  guide: GuideConfig | null;
+  guideOptions: GuideOptions | null;
+  guideBusy: boolean;
+  applyGuide: (combo: GuideComboInput) => Promise<void>;
+  reloadGuide: () => void;
 }
 
 export const VisitorContext = createContext<VisitorContextValue | null>(null);

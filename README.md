@@ -238,6 +238,17 @@ Phase 1 (roadmap items 1–6) is documented in [docs/phase1/](./docs/phase1/):
 - **[app-shells.md](./docs/phase1/app-shells.md)** — Capacitor Android visitor shell and Tauri 2 Windows admin shell.
 - **[acceptance.md](./docs/phase1/acceptance.md)** — repeatable phase acceptance checklist.
 
+## Phase 2: scenic materials, My Guide, Live2D and text chat
+
+Phase 2 (roadmap items 7–14) is documented in [docs/phase2/](./docs/phase2/):
+
+- **[contracts.md](./docs/phase2/contracts.md)** — scenic backgrounds/themes, avatar/persona/voice catalogs, per-area availability and defaults, visitor “My Guide” config, voice audition, and account-scoped chat history. Machine-readable: [openapi.json](./docs/phase2/openapi.json) (103 paths); `frontend/src/api/schema.d.ts` is generated from it.
+- **[data-model.md](./docs/phase2/data-model.md)** — new columns on `scenic_area`, `voice_profile`, `qa_log`, the `guest_guide_config` table, Alembic revision `0002_phase2_guide`, and backup/rollback steps.
+- **[acceptance.md](./docs/phase2/acceptance.md)** — regression results and the item 7–14 checklist.
+- **[android-test-report.md](./docs/phase2/android-test-report.md)** — HONOR 70 (Android 14) device verification record and screenshots.
+
+The admin app adds **景区与素材** (`/admin/scenic`) for area info, background uploads, theme color, the 4 built-in avatars, personas, and per-area availability/defaults; the voice library adds enable/disable and test/production labels. The visitor app adds **我的导游** (`/visitor/guide`): anonymous choices stay on-device, while signed-in choices are saved per account + area and restored across devices. Scenes use the configured background/theme, chat loads the selected persona prompt on the server, and the **历史** dialog restores, switches or deletes account chat sessions. Startup is unchanged; PostgreSQL runs migration `0002` automatically and existing SQLite databases add the new columns/table on startup.
+
 Quick PostgreSQL start from a fresh checkout:
 
 ```powershell
