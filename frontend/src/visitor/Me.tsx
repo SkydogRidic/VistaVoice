@@ -1,31 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Icon } from '../components/Art';
 import { useToast } from '../components/Toast';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { formatDate } from '../lib/format';
 import { useVisitor } from './VisitorContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
-
-const PROFILE_AVATARS = [
-  { id: 'ling', src: '/art/ling.webp', label: '灵山' },
-  { id: 'bay', src: '/art/bay.webp', label: '太湖' },
-  { id: 'nian', src: '/art/nian.webp', label: '拈花湾' },
-  { id: 'album', src: '/art/album.webp', label: '禅意' },
-] as const;
-
-function avatarKey(userId?: number): string {
-  return userId ? `vv.visitor.avatar.${userId}` : '';
-}
-
-function readAvatarId(userId?: number): string {
-  try {
-    const key = avatarKey(userId);
-    const saved = key ? localStorage.getItem(key) : null;
-    return PROFILE_AVATARS.some((item) => item.id === saved) ? String(saved) : PROFILE_AVATARS[0].id;
-  } catch {
-    return PROFILE_AVATARS[0].id;
-  }
-}
+import {
+  PROFILE_AVATARS, createProfileAvatarDataUrl, profileAvatarSrc, readProfileAvatar, saveProfileAvatar,
+  type ProfileAvatarSelection,
+} from './profileAvatar';
 
 export function Me() {
   const { user, logout } = useVisitorAuth();
@@ -33,27 +16,43 @@ export function Me() {
   const { toast } = useToast();
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
-  const [avatarId, setAvatarId] = useState(() => readAvatarId(user?.id));
+  const [avatarChoice, setAvatarChoice] = useState<ProfileAvatarSelection>(() => readProfileAvatar(user?.id));
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setAvatarId(readAvatarId(user?.id));
+    setAvatarChoice(readProfileAvatar(user?.id));
   }, [user?.id]);
 
-  const avatar = PROFILE_AVATARS.find((item) => item.id === avatarId) ?? PROFILE_AVATARS[0];
+  const avatarSrc = profileAvatarSrc(avatarChoice);
+  const isCustomAvatar = avatarChoice.kind === 'custom';
   const openAuth = (mode: 'login' | 'register') => {
     setAuthMode(mode);
     setAuthOpen(true);
   };
-  const chooseAvatar = (id: string) => {
-    setAvatarId(id);
-    if (user) {
-      try {
-        localStorage.setItem(avatarKey(user.id), id);
-      } catch {
-        /* localStorage 不可用时仍保留本次会话内的头像选择 */
-      }
+  const persistAvatar = (next: ProfileAvatarSelection, message: string) => {
+    if (!user) return;
+    if (!saveProfileAvatar(user.id, next)) {
+      toast('头像保存失败，请清理本机存储后重试', 'error');
+      return;
     }
-    toast('头像已更新');
+    setAvatarChoice(next);
+    toast(message);
+  };
+  const chooseAvatar = (id: string) => persistAvatar({ kind: 'preset', id }, '头像已更新');
+  const handleAvatarFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !user) return;
+    setUploading(true);
+    try {
+      const dataUrl = await createProfileAvatarDataUrl(file);
+      persistAvatar({ kind: 'custom', dataUrl }, '头像照片已更新');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '图片无法处理，请换一张照片', 'error');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const enabledScenes = scenes.filter((item) => item.enabled);
@@ -79,7 +78,7 @@ export function Me() {
       {user ? (
         <>
           <section className="me-card me-profile-card">
-            <img className="me-avatar" src={avatar.src} alt={`${user.username} 的头像`} />
+            <img className="me-avatar" src={avatarSrc} alt={`${user.username} 的头像`} />
             <div className="me-profile-copy">
               <span className="me-kicker">已登录</span>
               <h1>{user.username}</h1>
@@ -90,22 +89,45 @@ export function Me() {
           <section className="me-card">
             <div className="me-card-head">
               <h2>换头像</h2>
-              <span className="me-note">点击选择</span>
+              <span className="me-note">点击选择或上传</span>
             </div>
             <div className="me-avatar-grid" role="group" aria-label="选择头像">
               {PROFILE_AVATARS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  className={`me-avatar-option ${avatarId === item.id ? 'active' : ''}`}
+                  className={`me-avatar-option ${avatarChoice.kind === 'preset' && avatarChoice.id === item.id ? 'active' : ''}`}
                   aria-label={`选择${item.label}头像`}
-                  aria-pressed={avatarId === item.id}
+                  aria-pressed={avatarChoice.kind === 'preset' && avatarChoice.id === item.id}
                   onClick={() => chooseAvatar(item.id)}
                 >
                   <img src={item.src} alt="" />
                   <span>{item.label}</span>
                 </button>
               ))}
+            </div>
+            <div className="me-avatar-upload">
+              <div className="me-avatar-upload-preview" aria-hidden="true">
+                {isCustomAvatar ? <img src={avatarSrc} alt=""/> : <Icon name="camera" size={24}/>}
+              </div>
+              <div className="me-avatar-upload-copy">
+                <strong>{isCustomAvatar ? '正在使用我的照片' : '使用我的照片'}</strong>
+                <span>JPG、PNG 或 WebP，自动居中裁剪，保存在本机此账号下。</span>
+              </div>
+              <div className="me-avatar-upload-actions">
+                <button type="button" className="btn btn-ghost btn-sm" disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}>
+                  {uploading ? '处理中…' : isCustomAvatar ? '更换照片' : '上传照片'}
+                </button>
+                {isCustomAvatar ? (
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={uploading}
+                    onClick={() => chooseAvatar(PROFILE_AVATARS[0].id)}>
+                    恢复景区头像
+                  </button>
+                ) : null}
+              </div>
+              <input ref={fileInputRef} className="me-avatar-file" type="file" accept="image/*"
+                aria-label="选择头像照片" onChange={(event) => void handleAvatarFile(event)} />
             </div>
           </section>
 
@@ -132,7 +154,7 @@ export function Me() {
           <div className="me-profile-copy">
             <span className="me-kicker">游客</span>
             <h1>我的</h1>
-            <p>登录后可以保存角色配置、聊天记录与行程，查看账号信息并更换头像。</p>
+            <p>登录后可以保存角色配置、聊天记录与行程，查看账号信息并上传自己的头像照片。</p>
           </div>
         </section>
       )}

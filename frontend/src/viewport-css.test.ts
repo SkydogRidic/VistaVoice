@@ -40,4 +40,12 @@ describe('Android WebView 99 视口兼容', () => {
     expect(visitorCss).toContain('.visitor-auth-form .auth-submit { width: 100%; min-height: 44px; font-size: 14px; }');
     expect(visitorCss).toContain('.visitor-auth-form .auth-switch { display: flex; justify-content: center; padding-top: 2px; }');
   });
+
+  it('输入法弹出后的短高度竖屏仍保持单列聊天布局，并隐藏底部导航', () => {
+    expect(visitorCss).toContain('@media (max-height: 510px) and (min-width: 761px) and (orientation: landscape)');
+    expect(visitorCss).not.toContain('@media (max-height: 510px) {');
+    expect(visitorCss).toContain('.visitor-shell[data-native="true"][data-keyboard-open="true"] { --foot: 0px; }');
+    expect(visitorCss).toContain('.visitor-shell[data-native="true"][data-keyboard-open="true"] .visitor-nav { display: none; }');
+    expect(visitorCss).toContain('.visitor-shell[data-native="true"][data-keyboard-open="true"] .portrait { display: none; }');
+  });
 });
