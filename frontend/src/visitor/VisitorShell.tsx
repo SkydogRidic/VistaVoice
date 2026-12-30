@@ -10,6 +10,7 @@ import { Brand, Icon } from '../components/Art';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
 import { isCapacitorNative } from '../api/http';
+import { readGuide } from './guide';
 import { SCENE_KEY } from './sceneKey';
 
 export function VisitorShell() {
@@ -88,6 +89,7 @@ export function VisitorShell() {
     };
   }, []);
 
+  const guide = useMemo(() => scene && !isCapacitorNative() ? readGuide(scene.id) : undefined, [scene]);
   const sessionId = useSessionId(scene?.id ?? null);
 
   const switchScene = useCallback(
@@ -106,7 +108,7 @@ export function VisitorShell() {
   );
 
   return (
-    <VisitorContext.Provider value={{ scenes: scenes ?? [], scene, sessionId, setSceneId: switchScene, reloadScenes: reload, scenesLoading: loading }}>
+    <VisitorContext.Provider value={{ scenes: scenes ?? [], scene, guide, sessionId, setSceneId: switchScene, reloadScenes: reload, scenesLoading: loading }}>
       <div
         className="visitor-shell"
         data-scene={scene?.id}

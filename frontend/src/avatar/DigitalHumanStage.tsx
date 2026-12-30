@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { createDigitalHuman, digitalHumanKindLabel, resolveDigitalHumanKind } from './registry';
+import { speakLocal, speakScene, type Guide } from '../visitor/guide';
 import { resolveAvatarPreset } from './presets';
 import type { AvatarSceneContext, AvatarState, DigitalHumanAdapter, Emotion } from './types';
 
@@ -32,6 +33,7 @@ export interface DigitalHumanStageProps {
   showState?: boolean;
   /** 指定渲染器，缺省按 运行时切换 → VITE_DIGITAL_HUMAN → placeholder 解析 */
   kind?: string;
+  guide?: Guide;
 }
 
 /**
@@ -51,7 +53,8 @@ export function DigitalHumanStage({
   badge,
   className,
   showState = true,
-  kind,
+  guide,
+  kind = guide?.kind,
 }: DigitalHumanStageProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const adapterRef = useRef<DigitalHumanAdapter | null>(null);
@@ -117,8 +120,13 @@ export function DigitalHumanStage({
       onSpeakStart?.();
     };
     const isCurrent = () => token === speakTokenRef.current;
-    adapter
-      .speak({ text: speakRequest.text, speed: speakRequest.speed, onPlaybackStart: markStarted })
+    const controller = new AbortController();
+    const opts = { text: speakRequest.text, speed: speakRequest.speed, volume, voice: guide?.voice ?? '',
+      onStart: markStarted, signal: controller.signal };
+    const playback = opts.voice ? speakLocal(opts)
+      : guide?.kind === 'placeholder' && scene ? speakScene(scene.areaId, opts)
+      : adapter.speak({ text: speakRequest.text, speed: speakRequest.speed, onPlaybackStart: markStarted });
+    playback
       .then(() => {
         if (!isCurrent()) return;
         markStarted();
@@ -129,6 +137,10 @@ export function DigitalHumanStage({
         onSpeakError?.(error instanceof Error ? error.message : String(error));
         onSpeakEnd?.();
       });
+    return () => {
+      speakTokenRef.current++;
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speakRequest?.id]);
 

@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { publicApi } from '../api/endpoints';
 import type { Scene } from '../api/types';
 import { Icon } from '../components/Art';
 import { useAuth } from '../auth/AuthContext';
 import { useApi } from '../lib/hooks';
+import { defaultGuide, looks, readGuide, saveGuide, useLocalVoices, voiceLabel } from './guide';
 import { SCENE_KEY } from './sceneKey';
+import { GuidePicker } from './GuidePicker';
 import './portal.css';
 
 const covers: Record<string, { title: string; city: string; category: string; image: string; color: string; copy: string; highlights: string[] }> = {
@@ -135,6 +137,10 @@ function Immersive({ current, items, origin }: { current: Destination; items: De
   const index = items.indexOf(current);
   const navigate = useNavigate();
   const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [guide, setGuide] = useState(() => readGuide(scene.id));
+  const voices = useLocalVoices();
+  const voice = voices.find(v => v.voiceURI === guide?.voice);
   const goBack = () => origin ? navigate(-1) : navigate('/' + location.search, { replace: true });
   const switchTo = (i: number) => {
     const next = items[(i + items.length) % items.length];
@@ -142,6 +148,7 @@ function Immersive({ current, items, origin }: { current: Destination; items: De
   };
 
   useEffect(() => {
+    if (open) return;
     const keydown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') goBack();
@@ -165,7 +172,11 @@ function Immersive({ current, items, origin }: { current: Destination; items: De
           <button onClick={() => { sessionStorage.setItem(SCENE_KEY, scene.id); navigate('/visitor/welcome'); }}>
             开启导览<Icon name="arrow" size={23}/>
           </button>
+          <button onClick={() => setOpen(true)}><Icon name="user" size={19}/>选择讲解员</button>
         </div>
+        {guide && <div className="guide-current" role="status">
+          已选　{looks.find(x => x.id === guide.kind)?.name} · {guide.voice ? (voice ? voiceLabel(voice) : '本机音色不可用') : '景区原声'}
+        </div>}
       </section>
       {items.length > 1 && <footer>
         <div className="portal-strip">
@@ -176,6 +187,8 @@ function Immersive({ current, items, origin }: { current: Destination; items: De
         <button aria-label="上一个景区" onClick={() => switchTo(index - 1)}><Icon name="prev"/></button>
         <button aria-label="下一个景区" onClick={() => switchTo(index + 1)}><Icon name="next"/></button>
       </footer>}
+      {open && <GuidePicker scene={scene} value={guide ?? { ...defaultGuide, voice: voices[0]?.voiceURI ?? '' }} onClose={() => setOpen(false)}
+        onApply={choice => { saveGuide(scene.id, choice); setGuide(choice); setOpen(false); }}/>}
     </main>
   );
 }

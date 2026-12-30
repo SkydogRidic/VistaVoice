@@ -5,6 +5,10 @@ import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // Voice playback is available to signed-in visitors. Mock only the visitor session and audio.
+  await page.route('**/api/auth/guest/login', route => route.fulfill({
+    json: { user: { id: 1, username: 'preview' }, access_token: 'test-only' },
+  }));
   const errors = [];
   const questions = [];
   page.setDefaultTimeout(20000);
@@ -31,6 +35,11 @@ try {
   await page.goto(process.env.BASE_URL ?? 'http://127.0.0.1:5174');
   await page.locator('#cover-lingshan').click();
   await button('开启导览').click();
+  await button('登录 / 注册').click();
+  await page.fill('#guest-account', 'preview');
+  await page.fill('#guest-password', 'test-only');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.locator('.user-chip').waitFor();
   await page.locator('.gallery-list a').first().click();
   const title = await page.locator('.page-head h1').innerText();
   await button(/听.*讲解/).click();

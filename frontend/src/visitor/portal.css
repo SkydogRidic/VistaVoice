@@ -9,7 +9,8 @@
 :where(.portal) button:where(:not(.btn)) { border: 0; background: none; padding: 0; color: inherit; font-size: inherit; }
 .portal header, .portal header a, .portal header button, .portal-logo, .portal-intro, .portal-intro label,
 .portal-filters, .poster-title small, .poster-go, .immersive-place, .immersive-actions, .immersive-actions button,
-.immersive footer, .immersive footer button, .portal-strip { display: flex; align-items: center; }
+.immersive footer, .immersive footer button, .portal-strip, .guide-options label, .guide-buttons,
+.guide-preview-title, .guide-sample button { display: flex; align-items: center; }
 .portal header nav { display: flex; gap: 24px; }
 .portal header {
   height: clamp(78px, 11vh, 110px); justify-content: space-between;
@@ -89,6 +90,7 @@
   gap: 22px; font-weight: bold; color: #102e2d; background: var(--scene-color); border-color: transparent;
 }
 .immersive-actions button:hover { transform: translateY(-3px); }
+.guide-current { margin-top: 15px; font-size: 14px; color: var(--scene-color); }
 .immersive footer { padding: 3vh 0 4.5vh; border-top: 1px solid #fff4; gap: 12px; }
 .portal-strip { gap: 18px; overflow-x: auto; padding: 6px; margin: -6px; }
 .portal .portal-strip button {
@@ -110,3 +112,50 @@
   @keyframes cover-expand { from { clip-path: var(--cover-start, inset(0)); } to { clip-path: inset(0); } }
   @keyframes cover-copy { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 }
+
+.guide-picker {
+  width: min(870px,93vw); max-height: 94vh; padding: 0; background: #fffefa; color: var(--ink);
+  border: 0; border-radius: 24px; box-shadow: 0 24px 80px #061c2370;
+}
+.guide-picker::backdrop { background: #041c2380; backdrop-filter: blur(9px); }
+.guide-panels { display: grid; grid-template-columns: 44% 56%; }
+.guide-preview {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 480px;
+  background: linear-gradient(165deg,#fffdf1aa,#e0f0e999),var(--cover-art) 33% center/cover, #d6e4dc;
+}
+.guide-preview-title { position: absolute; top: 27px; left: 25px; gap: 6px; font-size: 14px; color: #194039; }
+.guide-preview .stage-card {
+  position: absolute; inset: 58px 0 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+.guide-preview .stage-frame { height: 100%; }
+.guide-preview .stage-card[data-dh-kind="placeholder"] { bottom: 42px; }
+.guide-preview .stage-card::after, .guide-preview .stage-badge, .guide-preview .dh-chip[data-tone=online] { display: none; }
+.guide-sample {
+  position: absolute; bottom: 0; width: 100%; padding: 62px 14px 27px;
+  background: linear-gradient(transparent,#f9f9eff2 39%,#f9f9ef); text-align: center; font-size: 15px;
+}
+.guide-sample .guide-listen {
+  gap: 8px; padding: 10px 24px; background: white; margin: 14px auto 0;
+  border-radius: 28px; color: var(--pine-dk); border: 1px solid #28594f42; font-size: 15px;
+}
+.guide-options { padding: 34px 36px 28px; position: relative; display: flex; flex-direction: column; }
+.guide-options .guide-close { position: absolute; right: 19px; top: 16px; width: 42px; height: 42px; font-size: 26px; }
+.guide-options h2 { font-size: 26px; }
+.guide-options p { color: var(--muted); margin-top: 6px; font-size: 14px; }
+.guide-options fieldset { margin: 22px 0 0; border: 0; padding: 0; min-width: 0; }
+.guide-options legend { margin-bottom: 10px; font-weight: 600; padding: 0; }
+.guide-looks, .guide-voices { display: grid; gap: 9px; }
+.guide-looks { grid-template-columns: 1fr 1fr; }
+.guide-voices { max-height: 216px; overflow: auto; }
+.guide-options label {
+  gap: 11px; padding: 11px 14px; font-size: 15px; line-height: 1.35; cursor: pointer;
+  border: 1px solid #d7e0da; border-radius: 12px; background: white;
+}
+.guide-options input { accent-color: var(--pine); width: 16px; height: 16px; flex: none; margin: 0; }
+.guide-options label:has(:checked) { border-color: #42816e; background: #edf5f0; color: var(--pine-dk); }
+.guide-options label:hover, .guide-sample .guide-listen:hover { border-color: var(--pine); }
+.guide-options small { display: block; font-size: 12px; color: #54675f; margin: 3px 0 0 auto; }
+.guide-voices small { white-space: nowrap; margin-top: 0; }
+.guide-message { min-height: 34px; padding-top: 7px; font-size: 13px; color: #994728; }
+.guide-buttons { margin-top: auto; justify-content: flex-end; gap: 12px; }
+.guide-buttons button { min-width: 100px; }

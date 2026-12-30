@@ -1,4 +1,5 @@
 import { Icon } from '../components/Art';
+import { speakLocal } from './guide';
 import { visitorFetch } from '../api/http';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,7 +21,7 @@ const PACE_LABELS: Record<string, string> = {
 };
 
 export function RoutePlanPage() {
-  const { scene } = useVisitor();
+  const { scene, guide } = useVisitor();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useVisitorAuth();
@@ -55,6 +56,26 @@ export function RoutePlanPage() {
       return;
     }
     const controller = new AbortController();
+    if (guide?.voice) {
+      const offset = resumeAt.current;
+      setRendering(true);
+      speakLocal({
+        text: text.slice(offset), voice: guide.voice, signal: controller.signal,
+        onStart: () => setRendering(false),
+        onBoundary: pos => { resumeAt.current = offset + pos; },
+      }).then(() => {
+        if (controller.signal.aborted) return;
+        resumeAt.current = 0;
+        setPlaying(false);
+        setStarted(false);
+      }).catch(() => {
+        if (controller.signal.aborted) return;
+        setPlaying(false);
+        setRendering(false);
+        toast('本机音色暂不可用，可阅读下方讲解词。', 'error');
+      });
+      return () => controller.abort();
+    }
     const audio = new Audio();
     let url = '';
     setRendering(true);
@@ -97,7 +118,7 @@ export function RoutePlanPage() {
       audio.pause();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [playing, text, scene?.id, station?.index, toast, user?.id]);
+  }, [playing, text, scene?.id, guide?.voice, station?.index, toast, user?.id]);
 
   const toggleInterest = (tag: string) => {
     setInterests((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]));
