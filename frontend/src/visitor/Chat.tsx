@@ -91,9 +91,10 @@ export function Chat() {
   const avatar = scene?.avatar;
   const guideAvatar = guide?.avatar;
   const avatarName = guideAvatar?.name || avatar?.name || '景区讲解员';
-  // 自动播放“回答语音”沿用既有 /voice/audio（绑定旧形象配置的声线）；
-  // 第二阶段只保证“我的导游”的声线试听，回答语音合成在第三阶段统一接入所选声线。
-  const hasVoice = Boolean(avatar?.voice);
+  // 第三阶段：回答语音走 /voice/answer，按“我的导游”当前生效声线合成（账号配置/景区默认）。
+  const guideVoice = guide?.voice ?? avatar?.voice ?? null;
+  const hasVoice = Boolean(guideVoice);
+  const activeVoiceId = guideVoice?.id || avatar?.voice_id || '';
   const welcome = guide && scene
     ? `你好呀，我是${scene.name}的 AI 导游${avatarName}${guide.persona ? `，今天由「${guide.persona.name}」陪你聊` : ''}。想先了解哪一处景点，或者要我帮你规划路线？`
     : (avatar?.welcome_text || scene?.welcome_text || '您好，我是您的景区讲解员，有什么想了解的？');
@@ -420,7 +421,10 @@ export function Chat() {
             if (willSpeak) {
               pendingSpeechMsgRef.current = assistantId;
               setStageState('rendering');
-              setSpeakRequest({ id: speakSeq++, text: done.answer, speed: speakSpeed });
+              setSpeakRequest({
+                id: speakSeq++, text: done.answer, speed: speakSpeed,
+                voiceId: activeVoiceId, areaId: scene.id,
+              });
             } else {
               setStageState('idle');
               setBusy(false);
@@ -470,7 +474,12 @@ export function Chat() {
     }
     setStageState('idle');
     setBusy(false);
-    toast('暂时无法播放语音，可以先看文字讲解。', 'error');
+    toast(
+      message && /自动播放|登录|声线|合成|忙|超时/.test(message)
+        ? message
+        : '暂时无法播放语音，可以先看文字讲解。',
+      'error',
+    );
   };
 
   useEffect(() => {
@@ -511,7 +520,10 @@ export function Chat() {
     pendingSpeechMsgRef.current = null;
     setStageState('rendering');
     setBusy(true);
-    setSpeakRequest({ id: speakSeq++, text: lastAssistant.text, speed });
+    setSpeakRequest({
+      id: speakSeq++, text: lastAssistant.text, speed,
+      voiceId: activeVoiceId, areaId: scene?.id,
+    });
   };
 
   const triggerProactive = async () => {
@@ -541,7 +553,10 @@ export function Chat() {
     try {
       await publicApi.proactiveRespond(proactive.id, action);
       if (action === 'accepted') {
-        setSpeakRequest({ id: speakSeq++, text: proactive.content, speed: speakSpeed });
+        setSpeakRequest({
+          id: speakSeq++, text: proactive.content, speed: speakSpeed,
+          voiceId: activeVoiceId, areaId: scene?.id,
+        });
         setStageState('rendering');
         setBusy(true);
       }
@@ -1035,7 +1050,7 @@ export function Chat() {
       <Modal
         open={micOpen}
         title="语音提问"
-        sub="录音在本机识别，最长 30 秒。波形会实时显示麦克风音量；如果识别不准，可以先回放确认麦克风是否录到了声音。"
+        sub="录音会上传到服务器识别（不在手机本地转写），最长 30 秒。波形会实时显示麦克风音量；如果识别不准，可以先回放确认麦克风是否录到了声音。"
         onClose={closeMic}
         actions={
           <>
@@ -1102,7 +1117,7 @@ export function Chat() {
               {recording
                 ? `录音中 ${recordElapsed.toFixed(1)} 秒 / 30 秒`
                 : transcribing
-                  ? `已录到 ${recordElapsed.toFixed(1)} 秒音频，正在本机转写，首次识别可能要等一会…`
+                  ? `已录到 ${recordElapsed.toFixed(1)} 秒音频，正在上传到服务器识别…`
                   : micText.trim()
                     ? '识别完成，可在下方修改文字后发送；重新录音会覆盖当前结果。'
                     : '点击开始后请对着麦克风说话'}

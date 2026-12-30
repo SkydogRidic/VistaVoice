@@ -233,7 +233,8 @@ def _duration_label(minutes: int) -> str:
 def recommend(conn: sqlite3.Connection, area_id: str, *,
               interests: list[str] | None = None, duration_min: int = 180,
               start_id: str | None = None, pace: str = "normal",
-              session_id: str = "", save: bool = True) -> list[dict]:
+              session_id: str = "", save: bool = True,
+              guest_user_id: int | None = None, device_id: str = "") -> list[dict]:
     """生成 1~3 条路线；默认落库，游客选定后由 select_route 标记。"""
     if pace not in PACE_FACTOR:
         raise ValueError("pace 只能是 relaxed / normal / packed")
@@ -265,11 +266,12 @@ def recommend(conn: sqlite3.Connection, area_id: str, *,
         for route in routes:
             conn.execute(
                 """INSERT INTO route_plan
-                   (id, area_id, session_id, title, tags, total_minutes, stops_json,
-                    status, current_index, narration_state)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, 'offered', 0, 'idle')""",
-                (route["id"], area_id, session_id, route["title"], route["tags"],
-                 route["total_minutes"], json.dumps(route["stops"], ensure_ascii=False)))
+                   (id, area_id, session_id, guest_user_id, device_id, title, tags,
+                    total_minutes, stops_json, status, current_index, narration_state)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'offered', 0, 'idle')""",
+                (route["id"], area_id, session_id, guest_user_id, device_id or "",
+                 route["title"], route["tags"], route["total_minutes"],
+                 json.dumps(route["stops"], ensure_ascii=False)))
     return routes
 
 
@@ -414,6 +416,34 @@ def route_state(conn: sqlite3.Connection, route_id: str) -> dict:
     return {"route": route, "station": station, "play": route["narration_state"] == "active"}
 
 
+def list_routes(conn: sqlite3.Connection, *, area_id: str | None = None,
+                guest_user_id: int | None = None, device_id: str = "",
+                limit: int = 20) -> list[dict]:
+    """按账号/设备找回路线记录（第三阶段：路线与账号、设备关联）。
+
+    登录游客按 guest_user_id 查（同账号跨设备可见）；匿名按 device_id 查最近设备。
+    两者都没有时返回空列表，不泄露其他人的路线。
+    """
+    clauses, params = [], []
+    if guest_user_id:
+        clauses.append("guest_user_id = ?")
+        params.append(int(guest_user_id))
+    elif device_id:
+        clauses.append("device_id = ?")
+        params.append(device_id)
+    else:
+        return []
+    if area_id:
+        clauses.append("area_id = ?")
+        params.append(area_id)
+    params.append(max(1, min(100, int(limit or 20))))
+    found = conn.execute(
+        f"""SELECT * FROM route_plan WHERE {' AND '.join(clauses)}
+            ORDER BY COALESCE(selected_at, created_at) DESC, created_at DESC, id DESC
+            LIMIT ?""", params).fetchall()
+    return [route_payload(item) for item in found]
+
+
 # ---------------- 弱定位降级（SRS 3.5（2）/ IN-06） ----------------
 
 def _route_current_stop(conn: sqlite3.Connection, route_id: str) -> str | None:
@@ -431,7 +461,8 @@ def _route_current_stop(conn: sqlite3.Connection, route_id: str) -> str | None:
 
 def locate(conn: sqlite3.Connection, area_id: str, *, mode: str = "auto",
            attraction_id: str | None = None, code: str | None = None,
-           route_id: str | None = None) -> dict:
+           route_id: str | None = None, guest_user_id: int | None = None,
+           device_id: str = "") -> dict:
     """扫码 / 手动选点 / 按路线顺序的盲导；定位不可用时也能继续讲解。"""
     if mode not in {"auto", "qr", "manual", "route"}:
         raise ValueError("mode 只能是 auto / qr / manual / route")
@@ -458,13 +489,15 @@ def locate(conn: sqlite3.Connection, area_id: str, *, mode: str = "auto",
         if not attr:
             raise LookupError("该点位上没有对应的景点")
         confidence = 1.0 if mode in {"qr", "manual"} else 0.7
-        return {
+        result = {
             "area_id": area_id, "mode": mode, "confidence": confidence,
             "attraction": {"id": attr["id"], "name": attr["name"]},
             "fallback": False,
             "message": f"定位到{attr['name']}，可以从这里开始讲。" if confidence >= 0.7
             else f"按你选的路线，现在应该在{attr['name']}附近。",
         }
+        return _record_locate(conn, area_id, result, guest_user_id=guest_user_id,
+                              device_id=device_id, route_id=route_id, code=code or "")
 
     # 没有任何定位信息：盲导模式，按景区官方顺序从第一站开始
     first = conn.execute(
@@ -472,10 +505,56 @@ def locate(conn: sqlite3.Connection, area_id: str, *, mode: str = "auto",
         (area_id,)).fetchone()
     if not first:
         raise LookupError("该景区还没有景点数据")
-    return {
+    result = {
         "area_id": area_id, "mode": "blind", "confidence": 0.3,
         "attraction": {"id": first["id"], "name": first["name"]},
         "fallback": True,
         "ask_back": "我暂时定位不到你，可以从景区入口或第一站开始，也可以告诉我附近的建筑名字。",
         "message": f"定位不可用，先按游览顺序从{first['name']}讲起。",
     }
+    return _record_locate(conn, area_id, result, guest_user_id=guest_user_id,
+                          device_id=device_id, route_id=route_id, code=code or "")
+
+
+def _record_locate(conn: sqlite3.Connection, area_id: str, result: dict, *,
+                   guest_user_id: int | None, device_id: str, route_id: str | None,
+                   code: str) -> dict:
+    """把一次定位结果写入 locate_log（关联账号/设备）并回传记录 id。"""
+    attraction = result.get("attraction") or {}
+    cur = conn.execute(
+        """INSERT INTO locate_log
+           (area_id, guest_user_id, device_id, mode, attraction_id, route_id,
+            code, confidence, message)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (area_id, guest_user_id, device_id or "", result.get("mode") or "auto",
+         attraction.get("id"), route_id or "", (code or "")[:200],
+         float(result.get("confidence") or 0), str(result.get("message") or "")[:500]))
+    result["id"] = int(cur.lastrowid)
+    return result
+
+
+def locate_history(conn: sqlite3.Connection, *, area_id: str | None = None,
+                   guest_user_id: int | None = None, device_id: str = "",
+                   limit: int = 20) -> list[dict]:
+    """按账号/设备找回最近定位记录（含景点名），不返回其他用户的记录。"""
+    clauses, params = [], []
+    if guest_user_id:
+        clauses.append("l.guest_user_id = ?")
+        params.append(int(guest_user_id))
+    elif device_id:
+        clauses.append("l.device_id = ?")
+        params.append(device_id)
+    else:
+        return []
+    if area_id:
+        clauses.append("l.area_id = ?")
+        params.append(area_id)
+    params.append(max(1, min(100, int(limit or 20))))
+    return rows(conn, f"""
+        SELECT l.id, l.area_id, l.mode, l.attraction_id, l.route_id, l.confidence,
+               l.message, l.created_at, a.name AS attraction_name
+        FROM locate_log l
+        LEFT JOIN attraction a ON a.id = l.attraction_id
+        WHERE {' AND '.join(clauses)}
+        ORDER BY l.id DESC LIMIT ?
+    """, params)

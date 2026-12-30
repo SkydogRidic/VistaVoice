@@ -482,7 +482,7 @@ async def transcribe_audio(file: UploadFile = File(...),
     """按钮录音 → 本机 faster-whisper → 中文文本。音频不上传云端。"""
     if not asr.status()["enabled"]:
         raise HTTPException(status_code=503, detail="本机语音识别未启用")
-    data = await file.read(20 * 1024 * 1024 + 1)
+    data = await file.read(asr.MAX_BYTES + 1)
     try:
         return asr.transcribe(data, file.filename or "speech.webm")
     except ValueError as exc:

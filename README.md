@@ -288,6 +288,16 @@ No server or database is embedded in either shell. A phone must be on the same L
 enter the server's `http://<LAN-IP>:8765` in **Server settings**. Debug builds allow
 cleartext HTTP; release builds should use HTTPS (phase 4).
 
+## Phase 3: routes & manual location, server-side voice, automatic material import
+
+Phase 3 (roadmap items 15–21) is documented in [docs/phase3/](./docs/phase3/):
+
+- **[contracts.md](./docs/phase3/contracts.md)** — route/locate records linked to accounts and devices (`routes/mine`, `locate/history`), ASR audio formats/limits, answer speech `POST /api/public/voice/answer` (selected voice, truncation response header, timeouts/retries/F5 concurrency queue), and admin import task/draft/review/publish APIs. Machine-readable: [openapi.json](./docs/phase3/openapi.json) (118 paths); `frontend/src/api/schema.d.ts` is generated from it.
+- **[data-model.md](./docs/phase3/data-model.md)** — new `route_plan` columns (`guest_user_id`/`device_id`), new `locate_log`, `import_task` and `import_draft` tables, Alembic revision `0003_phase3_voice_import`, and backup/rollback steps.
+- **[acceptance.md](./docs/phase3/acceptance.md)** — regression results, browser smoke-test record and the item 15–21 checklist.
+
+Visitor app: **Route planning** lists recent routes so narration can be resumed; **Explore** picks the current route from that list for route-based location and shows recent locate records (synced across devices for signed-in guests). Voice questions upload audio to server-side ASR; chat answers and route narration use `/api/public/voice/answer` with the visitor's active My-Guide voice and drive Live2D lip sync. The admin app adds **资料导入** (`/admin/imports`): choose an area and upload `.docx/.xlsx/.csv/.md/.txt` or a text-layer `.pdf`; a background worker calls the server-configured LLM to draft knowledge chunks, attractions and performances; admins edit, split, merge, discard and explicitly publish. Publishing writes to the knowledge base/attractions/performances and embeds chunks in one transaction, rolls back on failure, and is idempotent. Manual knowledge uploads and the behaviour-XLSX entry remain unchanged. New dependency: `pypdf>=4.0`. New config keys `voice.*` (answer length/timeouts/retries/F5 queue) and `imports.*` (file limit/segments/worker) are in `backend/config.yaml`. Startup is unchanged; PostgreSQL runs migration `0003` automatically and old SQLite databases add the new columns/tables on startup.
+
 ## Digital human avatars
 
 Open `/admin/avatar`, select a scenic area, and choose from four built-in Live2D characters:

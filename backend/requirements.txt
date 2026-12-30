@@ -5,6 +5,8 @@ pyyaml>=6.0
 numpy>=1.26
 python-docx>=1.1
 openpyxl>=3.1
+# 第三阶段资料自动导入：带文本层 PDF 的文字抽取
+pypdf>=4.0
 openai>=1.0
 requests>=2.31
 # PostgreSQL 正式数据库：驱动 + Alembic schema 迁移

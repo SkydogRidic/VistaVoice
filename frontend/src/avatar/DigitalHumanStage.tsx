@@ -42,6 +42,8 @@ export interface SpeakRequest {
   id: number;
   text: string;
   speed?: number;
+  voiceId?: string;
+  areaId?: string;
 }
 
 export interface DigitalHumanStageProps {
@@ -176,6 +178,8 @@ export function DigitalHumanStage({
       .speak({
         text: speakRequest.text,
         speed: speakRequest.speed,
+        voiceId: speakRequest.voiceId,
+        areaId: speakRequest.areaId,
         onPlaybackStart: markStarted,
       })
       .then(() => {

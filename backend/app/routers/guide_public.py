@@ -25,6 +25,13 @@ class VoiceSampleIn(BaseModel):
     text: str = Field(default="你好，我是你的景区 AI 导游，欢迎来到景区。", max_length=120)
 
 
+class VoiceAnswerIn(BaseModel):
+    area_id: str
+    text: str = Field(min_length=1, max_length=2000)
+    voice_id: str | None = Field(default=None, max_length=80)
+    speed: float | None = Field(default=None, ge=0.8, le=1.5)
+
+
 @router.get("/areas/{area_id}/guide-options")
 def guide_options(area_id: str):
     with session() as conn:
@@ -78,6 +85,56 @@ def voice_sample(body: VoiceSampleIn, _: dict = Depends(require_visitor)):
         raise HTTPException(status_code=exc.status, detail=exc.message) from None
     return Response(content=audio, media_type=content_type,
                     headers={"Cache-Control": "no-store"})
+
+
+@router.post("/voice/answer")
+def voice_answer(body: VoiceAnswerIn, visitor: dict = Depends(require_visitor)):
+    """回答语音合成（第三阶段）：用游客当前生效声线（账号配置/景区默认）合成完整回答。
+
+    - 仅登录游客可调用；
+    - 文本超过 `voice.max_answer_chars` 时在句末截断，并返回响应头
+      `X-VistaVoice-Truncated: 1`（客户端仍展示完整文字回答）；
+    - 按声线档案的 provider 选择 F5-TTS（本机测试，audio/wav）或豆包（audio/mpeg）；
+    - 供应商未就绪/超时/繁忙返回可读的 4xx/5xx（`{"detail": "..."}`），不返回空音频。
+    """
+    with session() as conn:
+        try:
+            guide.public_area(conn, body.area_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from None
+        effective = guide.effective_guide(
+            conn, body.area_id, guest_id=int(visitor["id"]))
+        voice_id = (body.voice_id or effective.get("voice_id") or "").strip()
+        if not voice_id:
+            raise HTTPException(
+                status_code=409,
+                detail="当前景区还没有可用声线，请先在「我的导游」选择声线或联系管理员配置")
+        allowed = {item["id"] for item in guide.available_voice_rows(conn, body.area_id)}
+        if voice_id not in allowed:
+            raise HTTPException(
+                status_code=422, detail="该声线不在当前景区可用范围、已停用或尚未就绪")
+        try:
+            row = voice.get_voice_row(conn, voice_id)
+        except LookupError:
+            raise HTTPException(status_code=422, detail="声线不存在") from None
+    text, truncated = voice.prepare_answer_text(body.text)
+    if not text:
+        raise HTTPException(status_code=422, detail="回答文本为空，无法合成语音")
+    try:
+        audio, content_type = voice.synthesize(
+            text, row, speed=float(body.speed if body.speed is not None else 1.0),
+            fmt=None, max_chars=2000)
+    except voice.VoiceError as exc:
+        headers = {"Retry-After": "2"} if exc.status in (503, 504) else None
+        raise HTTPException(
+            status_code=exc.status, detail=exc.message, headers=headers) from None
+    return Response(
+        content=audio, media_type=content_type,
+        headers={
+            "Cache-Control": "no-store",
+            "X-VistaVoice-Truncated": "1" if truncated else "0",
+            "X-VistaVoice-Voice-Id": voice_id,
+        })
 
 
 @router.get("/chat/history")

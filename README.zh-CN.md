@@ -297,6 +297,29 @@ cd ..\desktop   ; npm install ; npm run dev           # Tauri 管理端壳
 可恢复、切换或删除账号聊天记录。启动方式与第一阶段相同；PostgreSQL 启动时会自动执行 `0002` 迁移，
 SQLite 老库启动时自动补列建表。
 
+## 第三阶段：路线与手动定位、服务器端语音、资料自动导入
+
+第三阶段（路线图第 15–21 项）说明见 [docs/phase3/](./docs/phase3/)：
+
+- [contracts.md](./docs/phase3/contracts.md)：路线/定位记录的账号与设备关联（`routes/mine`、
+  `locate/history`）、ASR 音频格式与上限、回答语音 `POST /api/public/voice/answer`
+  （所选声线、字数截断响应头、超时/重试/F5 并发队列）、管理端资料自动导入任务/草稿/审核/发布接口；
+  机器可读契约 [openapi.json](./docs/phase3/openapi.json)（118 条路径），TypeScript 类型由它生成。
+- [data-model.md](./docs/phase3/data-model.md)：`route_plan` 新增 `guest_user_id/device_id`，
+  新增 `locate_log`、`import_task`、`import_draft` 表，以及 Alembic `0003_phase3_voice_import`
+  的迁移、备份与回滚说明。
+- [acceptance.md](./docs/phase3/acceptance.md)：自动化回归、浏览器冒烟结果与第 15–21 项验收清单。
+
+游客端：「路线规划」页新增“最近路线”可恢复上次讲解；「探索景点」的按路线定位改为从最近路线选择，
+并展示最近定位记录（登录账号跨设备同步）。语音提问录音上传服务器 ASR 识别；对话回答与路线讲解
+改用 `/api/public/voice/answer`，按「我的导游」当前生效声线合成并驱动 Live2D 口型。
+管理端新增「资料导入」页（`/admin/imports`）：先选景区上传 `.docx/.xlsx/.csv/.md/.txt`
+或带文本层 `.pdf`，后台 worker 调用服务器配置的大模型生成知识块/景点/演出场次草稿，管理员可编辑、
+拆分、合并、丢弃后确认发布；发布在单事务内写入知识库/景点/演出并向量化，失败整体回滚、重复发布幂等。
+原有手工知识库上传与游客行为 Excel 明细表入口保持不变。新增依赖 `pypdf>=4.0`；新增配置项
+`voice.*`（回答字数上限/超时/重试/F5 并发队列）与 `imports.*`（文件上限/分段/worker）见
+`backend/config.yaml`。启动方式不变；PostgreSQL 启动时自动执行 `0003` 迁移，SQLite 老库启动自动补列建表。
+
 ## 数字人形象
 
 打开 `/admin/avatar`，选择景区，然后从 4 款内置 Live2D 角色中选择：

@@ -18,10 +18,11 @@ from fastapi.staticfiles import StaticFiles
 from app.config import get_config
 from app.db import database_url, init_db, is_postgres, session
 from app.routers import (
-    admin, admin_ext, admin_guide, admin_guests, auth, guide_public, ops, public, visitor,
+    admin, admin_ext, admin_guide, admin_guests, admin_imports, auth, guide_public, ops,
+    public, visitor,
 )
 from app.security import verify_token
-from app.services import accounts, local_tts_launcher, ratelimit
+from app.services import accounts, imports, local_tts_launcher, ratelimit
 from app.services.embedding import embedding_info
 from app.services.llm import llm_info
 
@@ -42,9 +43,12 @@ async def lifespan(_: FastAPI):
     logger.info("答案生成：%s", f"{model['model']}，{model['message']}" if model["model"] else model["message"])
     if local_tts_launcher.enabled():
         local_tts_launcher.start_worker()
+    if imports.start_worker():
+        logger.info("资料导入后台 worker 已启动")
     try:
         yield
     finally:
+        imports.stop_worker()
         if local_tts_launcher.enabled():
             local_tts_launcher.stop_worker()
 
@@ -55,7 +59,7 @@ app = FastAPI(
         "景区知识 RAG 数据库与数字人导览后端：问答 / 检索 / 路线 / 讲解 / 情绪 / 报告 / 大屏。\n\n"
         "接口同时支持 `/api/...` 与 `/api/v1/...` 两种路径（SRS 3.1.4 版本化要求）。"
     ),
-    version="0.3.0",
+    version="0.4.0",
     lifespan=lifespan,
 )
 
@@ -147,6 +151,7 @@ app.include_router(admin.router)
 app.include_router(admin_ext.router)
 app.include_router(admin_guide.router)
 app.include_router(admin_guests.router)
+app.include_router(admin_imports.router)
 app.include_router(auth.router)
 app.include_router(ops.router)
 app.include_router(public.router)

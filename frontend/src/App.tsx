@@ -17,6 +17,7 @@ import { isCapacitorNative } from './api/http';
 
 const Dashboard = lazy(() => import('./admin/Dashboard').then(m => ({ default: m.Dashboard })));
 const Knowledge = lazy(() => import('./admin/Knowledge').then(m => ({ default: m.Knowledge })));
+const Imports = lazy(() => import('./admin/Imports').then(m => ({ default: m.Imports })));
 const Scenic = lazy(() => import('./admin/Scenic').then(m => ({ default: m.Scenic })));
 const AvatarConfig = lazy(() => import('./admin/AvatarConfig').then(m => ({ default: m.AvatarConfig })));
 const Models = lazy(() => import('./admin/Models').then(m => ({ default: m.Models })));
@@ -75,6 +76,7 @@ export function App() {
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="knowledge" element={<Knowledge />} />
+          <Route path="imports" element={<Imports />} />
           <Route path="scenic" element={<Scenic />} />
           <Route path="avatar" element={<AvatarConfig />} />
           <Route path="voices" element={<Voices />} />

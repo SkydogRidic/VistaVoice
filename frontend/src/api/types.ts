@@ -245,12 +245,14 @@ export interface ProgressResult {
 }
 
 export interface LocateResult {
+  id?: number;
   area_id: string;
   mode: string;
   confidence: number;
   attraction: { id: string; name: string } | null;
   fallback: boolean;
   message: string;
+  ask_back?: string;
 }
 
 export interface EmotionResult {
@@ -618,4 +620,104 @@ export interface AreaSettings {
   welcome_text: string;
   scene_label: string;
   updated_at: string;
+}
+
+/** 第三阶段：路线恢复与定位记录 */
+export interface RouteStateResult {
+  route: RoutePlan;
+  station: Narration | null;
+  play: boolean;
+}
+
+export interface LocateRecord {
+  id: number;
+  area_id: string;
+  mode: string;
+  attraction_id: string | null;
+  route_id: string;
+  confidence: number;
+  message: string;
+  created_at: string;
+  attraction_name?: string | null;
+}
+
+/** 第三阶段：资料自动导入任务、草稿与发布结果 */
+export interface ImportIssue {
+  level: 'error' | 'warn' | string;
+  code: string;
+  field?: string;
+  message: string;
+}
+
+export interface ImportDraft {
+  id: number;
+  task_id: number;
+  area_id: string;
+  kind: 'knowledge' | 'attraction' | 'performance' | string;
+  title: string;
+  content: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  fields: Record<string, any>;
+  issues: ImportIssue[];
+  fingerprint?: string;
+  status: 'pending' | 'published' | 'discarded' | string;
+  seq: number;
+  published_ref?: string;
+  published_at?: string | null;
+  published_by?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ImportTask {
+  id: number;
+  area_id: string;
+  area_name?: string;
+  filename: string;
+  file_ext: string;
+  file_size: number;
+  file_sha256?: string;
+  source_path?: string;
+  doc_kind: string;
+  status: string;
+  progress: number;
+  error: string;
+  parsed_chars: number;
+  parsed_blocks: number;
+  draft_count: number;
+  counts?: { pending: number; published: number; discarded: number };
+  kind_counts?: Record<string, number>;
+  knowledge_doc_id?: number | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  meta?: Record<string, any>;
+  created_by?: string;
+  published_by?: string;
+  published_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  is_running?: boolean;
+  drafts?: ImportDraft[];
+  reused?: boolean;
+}
+
+export interface ImportMeta {
+  formats: string[];
+  max_bytes: number;
+  llm_configured: boolean;
+  llm_model: string;
+  llm_message: string;
+  reject?: Record<string, string>;
+}
+
+export interface ImportPublishResult {
+  knowledge_chunks: number;
+  knowledge_skipped: number;
+  docs: number;
+  attractions_created: number;
+  attractions_updated: number;
+  performances: number;
+  performances_skipped: number;
+  published_drafts: number;
+  already_published: boolean;
+  task: ImportTask;
 }

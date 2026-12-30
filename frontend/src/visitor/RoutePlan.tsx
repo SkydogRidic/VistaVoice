@@ -20,7 +20,7 @@ const PACE_LABELS: Record<string, string> = {
 };
 
 export function RoutePlanPage() {
-  const { scene } = useVisitor();
+  const { scene, sessionId, guide } = useVisitor();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useVisitorAuth();
@@ -35,12 +35,35 @@ export function RoutePlanPage() {
   const [busy, setBusy] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
+  const [recent, setRecent] = useState<RoutePlan[]>([]);
 
   const player = useRef<HTMLDivElement>(null);
   const [rendering, setRendering] = useState(false);
   const resumeAt = useRef(0);
   const cachedAudio = useRef<Blob | null>(null);
   const text = station?.text;
+
+  const loadRecent = async () => {
+    if (!scene) return;
+    try {
+      const res = await publicApi.routesMine(scene.id);
+      setRecent(res.items);
+    } catch {
+      /* 最近路线加载失败不影响重新规划 */
+    }
+  };
+
+  useEffect(() => {
+    setRoutes(null);
+    setChosen(null);
+    setStation(null);
+    setPlaying(false);
+    setStarted(false);
+    setRecent([]);
+    void loadRecent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene?.id, user?.id]);
+
   useEffect(() => {
     resumeAt.current = 0;
     cachedAudio.current = null;
@@ -61,10 +84,13 @@ export function RoutePlanPage() {
     async function play() {
       try {
         if (!cachedAudio.current) {
-          const res = await visitorFetch('/api/public/voice/audio', {
+          const res = await visitorFetch('/api/public/voice/answer', {
             method: 'POST', signal: controller.signal,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ area_id: scene?.id, text }),
+            body: JSON.stringify({
+              area_id: scene?.id, text,
+              ...(guide?.voice_id ? { voice_id: guide.voice_id } : {}),
+            }),
           });
           if (!res.ok) throw new Error();
           const blob = await res.blob();
@@ -97,7 +123,7 @@ export function RoutePlanPage() {
       audio.pause();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [playing, text, scene?.id, station?.index, toast, user?.id]);
+  }, [playing, text, scene?.id, station?.index, toast, user?.id, guide?.voice_id]);
 
   const toggleInterest = (tag: string) => {
     setInterests((prev) => (prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]));
@@ -107,13 +133,16 @@ export function RoutePlanPage() {
     if (!scene) return;
     setBusy(true);
     try {
-      const res = await publicApi.recommend({ area_id: scene.id, duration_min: duration, pace, interests });
+      const res = await publicApi.recommend({
+        area_id: scene.id, session_id: sessionId, duration_min: duration, pace, interests,
+      });
       setRoutes(res.routes);
       setChosen(null);
       setStation(null);
       setPlaying(false);
       setStarted(false);
       if (!res.routes.length) toast('没有匹配到路线，试试放宽偏好', 'error');
+      void loadRecent();
     } catch (err) {
       toast(err instanceof Error ? err.message : '推荐失败', 'error');
     } finally {
@@ -137,8 +166,29 @@ export function RoutePlanPage() {
       }
       requestAnimationFrame(() => player.current?.scrollIntoView({ block: 'start' }));
       toast(`已选择「${res.title}」`);
+      void loadRecent();
     } catch (err) {
       toast(err instanceof Error ? err.message : '选择路线失败', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resume = async (route: RoutePlan) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await publicApi.routeState(route.id);
+      setChosen(res.route);
+      setStation(res.station);
+      setPlaying(Boolean(res.play && res.station));
+      setStarted(
+        res.route.narration_state !== 'idle' && res.route.narration_state !== 'finished',
+      );
+      requestAnimationFrame(() => player.current?.scrollIntoView({ block: 'start' }));
+      toast(`已恢复「${res.route.title}」· 第 ${(res.route.current_index ?? 0) + 1} 站`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : '恢复路线失败', 'error');
     } finally {
       setBusy(false);
     }
@@ -230,6 +280,36 @@ export function RoutePlanPage() {
           <button type="button" className="btn btn-primary" disabled={busy} onClick={recommend}>
             {busy ? '正在规划…' : '生成推荐路线'}
           </button>
+
+          {recent.length > 0 && (
+            <div style={{ marginTop: 18, borderTop: '1px dashed var(--line)', paddingTop: 14 }}>
+              <label style={{ fontSize: 13, fontWeight: 700 }}>最近路线</label>
+              <p className="field-hint" style={{ marginBottom: 8 }}>
+                {user ? '跟随账号保存，换设备登录后也能继续' : '保存在当前设备，登录后可跨设备找回'}
+              </p>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {recent.slice(0, 4).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="btn btn-sm btn-ghost"
+                    style={{ justifyContent: 'space-between', gap: 10 }}
+                    disabled={busy}
+                    onClick={() => void resume(item)}
+                  >
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {item.title}
+                    </span>
+                    <span style={{ fontSize: 12, color: 'var(--muted)', flex: 'none' }}>
+                      {item.status === 'completed'
+                        ? '已结束'
+                        : `第 ${(item.current_index ?? 0) + 1}/${item.stops.length} 站`}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="route-cards">

@@ -6,12 +6,12 @@
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.db import session
-from app.security import require_visitor
+from app.security import optional_visitor, require_visitor
 from app.services import emotion as emotion_service
 from app.services import persona, proactive, routing, voice as voice_service
 from app.services.chat import SESSION_ID
@@ -102,10 +102,16 @@ def _session_id(value: str) -> str:
     return value
 
 
+def _device(value: str | None) -> str:
+    return (value or "").strip()[:80]
+
+
 # ---------------- FR-03 / FR-04：路线与伴随讲解 ----------------
 
 @router.post("/routes/recommend", status_code=201)
-def recommend_routes(body: RouteIn):
+def recommend_routes(body: RouteIn,
+                     visitor: dict | None = Depends(optional_visitor),
+                     x_device_id: str | None = Header(default=None, alias="X-Device-Id")):
     """按兴趣与可游时长生成 1~3 条路线；返回的 id 用于选定与讲解。"""
     _session_id(body.session_id)
     with session() as conn:
@@ -114,7 +120,9 @@ def recommend_routes(body: RouteIn):
             routes = routing.recommend(
                 conn, body.area_id, interests=body.interests,
                 duration_min=body.duration_min, start_id=body.start_attraction_id,
-                pace=body.pace, session_id=body.session_id)
+                pace=body.pace, session_id=body.session_id,
+                guest_user_id=int(visitor["id"]) if visitor else None,
+                device_id=_device(x_device_id))
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from None
         return {"area_id": body.area_id, "interests": routing.normalize_interests(body.interests),
@@ -122,18 +130,44 @@ def recommend_routes(body: RouteIn):
 
 
 @router.post("/locate")
-def locate(body: LocateIn):
+def locate(body: LocateIn,
+           visitor: dict | None = Depends(optional_visitor),
+           x_device_id: str | None = Header(default=None, alias="X-Device-Id")):
     """弱定位降级（SRS 3.5（2））：扫码 / 手动选点 / 按路线顺序，全部不可用时盲导。"""
     with session() as conn:
         _check_area(conn, body.area_id)
         try:
             return routing.locate(
                 conn, body.area_id, mode=body.mode, attraction_id=body.attraction_id,
-                code=body.code, route_id=body.route_id)
+                code=body.code, route_id=body.route_id,
+                guest_user_id=int(visitor["id"]) if visitor else None,
+                device_id=_device(x_device_id))
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from None
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
+
+
+@router.get("/routes/mine")
+def my_routes(area_id: str | None = None, limit: int = 20,
+              visitor: dict | None = Depends(optional_visitor),
+              x_device_id: str | None = Header(default=None, alias="X-Device-Id")):
+    """当前账号（或匿名设备）最近生成的路线，重开 APP 后可继续。"""
+    with session() as conn:
+        return {"items": routing.list_routes(
+            conn, area_id=area_id, guest_user_id=int(visitor["id"]) if visitor else None,
+            device_id=_device(x_device_id), limit=limit)}
+
+
+@router.get("/locate/history")
+def my_locate_history(area_id: str | None = None, limit: int = 20,
+                      visitor: dict | None = Depends(optional_visitor),
+                      x_device_id: str | None = Header(default=None, alias="X-Device-Id")):
+    """当前账号（或匿名设备）最近的手动/扫码/按路线定位记录。"""
+    with session() as conn:
+        return {"items": routing.locate_history(
+            conn, area_id=area_id, guest_user_id=int(visitor["id"]) if visitor else None,
+            device_id=_device(x_device_id), limit=limit)}
 
 
 @router.get("/routes/{route_id}")
@@ -146,9 +180,15 @@ def get_route(route_id: str):
 
 
 @router.post("/routes/{route_id}/select")
-def select_route(route_id: str):
+def select_route(route_id: str,
+                 visitor: dict | None = Depends(optional_visitor)):
     with session() as conn:
         try:
+            existing = routing.get_route(conn, route_id)
+            if visitor and not existing.get("guest_user_id"):
+                # 匿名设备上生成的路线，登录后选定即归属到当前账号，换设备也能找回。
+                conn.execute("UPDATE route_plan SET guest_user_id=? WHERE id=?",
+                             (int(visitor["id"]), route_id))
             return routing.select_route(conn, route_id)
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from None
