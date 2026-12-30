@@ -62,8 +62,8 @@ try {
   };
   await checkEntry('进入首页', () => page.getByRole('button', { name: '开启导览' }).click());
   await checkEntry('切换对话', () => page.locator('.visitor-nav a[href$="/chat"]').click());
-  await page.setViewportSize({ width: 390, height: 844 });
   await checkEntry('切换景区', () => page.locator('.scene-picker select').selectOption('nianhuawan'));
+  await page.setViewportSize({ width: 390, height: 844 });
   await checkEntry('返回首页', () => page.locator('.visitor-nav a[href$="/welcome"]').click());
   assert.deepEqual(errors, []);
 } finally {

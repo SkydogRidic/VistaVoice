@@ -35,6 +35,12 @@ try {
   await page.goto(process.env.BASE_URL ?? 'http://127.0.0.1:5174');
   await page.locator('#cover-lingshan').click();
   await button('开启导览').click();
+  await page.locator('.scene-picker select').waitFor();
+  for (const width of [1024, 1180, 1280, 1440]) {
+    await layout(width, 800);
+    const actions = await page.locator('.header-actions').boundingBox();
+    assert.ok(actions && actions.x + actions.width <= width, 'header overflow at ' + width);
+  }
   await button('登录 / 注册').click();
   await page.fill('#guest-account', 'preview');
   await page.fill('#guest-password', 'test-only');

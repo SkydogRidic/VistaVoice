@@ -1,6 +1,20 @@
 .portal-return { display: none; }
+.visitor-header .user-chip b { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 1180px) {
   .portal-return { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+}
+@media (min-width: 951px) and (max-width: 1439px) {
+  .visitor-header { padding-inline: 2vw; }
+  .visitor-header .visitor-nav { gap: 18px; }
+  .visitor-header .header-actions { gap: 12px; }
+  .visitor-header .admin-link span { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1099px) {
+  .visitor-header .guide-brand > span { display: none; }
+  .visitor-header .user-chip b { max-width: 5em; }
+}
+@media (min-width: 761px) and (max-width: 890px) and (orientation: landscape) {
+  .visitor-header .visitor-nav svg { display: none; }
 }
 .portal {
   min-height: 100dvh; padding: 0 5.6vw 5vh; background: #f9f8f3; color: #1e322f;
