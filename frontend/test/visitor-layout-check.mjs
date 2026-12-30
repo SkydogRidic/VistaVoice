@@ -29,7 +29,8 @@ try {
   };
 
   await page.goto(process.env.BASE_URL ?? 'http://127.0.0.1:5174');
-  await page.getByRole('link', { name: /进入游客端/ }).click();
+  await page.locator('#cover-lingshan').click();
+  await button('开启导览').click();
   await page.locator('.gallery-list a').first().click();
   const title = await page.locator('.page-head h1').innerText();
   await button(/听.*讲解/).click();

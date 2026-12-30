@@ -10,8 +10,7 @@ import { Brand, Icon } from '../components/Art';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
 import { isCapacitorNative } from '../api/http';
-
-const SCENE_KEY = 'xj.scene';
+import { SCENE_KEY } from './sceneKey';
 
 export function VisitorShell() {
   useTheme('visitor');
@@ -127,6 +126,7 @@ export function VisitorShell() {
             <NavLink to="/visitor/me"><Icon name="user"/>我的</NavLink>
           </nav>
           <div className="header-actions">
+            {!isCapacitorNative() && <NavLink to="/" className="portal-return"><Icon name="grid" size={16}/>景区列表</NavLink>}
             {user ? (
               <span className="user-chip">
                 <b>{user.username}</b>
