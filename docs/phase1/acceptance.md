@@ -42,9 +42,10 @@ $env:VV_TEST_PG_URL = "postgresql://vistavoice:vistavoice@127.0.0.1:5432/vistavo
   [android-test-report.md](./android-test-report.md)；
 - Android 游客端改版真机复验（2026-12-30）：原生壳内页眉/logo/管理端与服务器入口隐藏，
   底部「我的」支持登录、查看账号信息与换头像（重启保持），登录弹窗字段/按钮间距 14–16px，
-  数字人标签隐藏；横竖屏均保持底部导航；输入法弹起后保持单列并收起数字人/底栏（该项与
-  自行上传头像照片在 Edge headless 原生壳模拟中复验，设备本次未连接，真机键盘/系统相册
-  选择待补测）；
+  数字人标签隐藏；横竖屏均保持底部导航；输入法弹起后保持单列并收起数字人/底栏
+  （HONOR 70 真机复验：可视区 360×492，聊天面板 360×492，无横向溢出，键盘收起后恢复）；
+  自行上传头像照片经系统相册选择、JPEG 压缩、强制停止应用后重启保持通过（Edge headless
+  原生壳模拟亦通过）；
 - 迁移演练：本地演示库 `xiaojuan.db` 迁移到 PostgreSQL，74 个抽样字段核对 0 不一致，
   重复执行插入 0 行；报告见 [migration-report.json](./migration-report.json)。
 
