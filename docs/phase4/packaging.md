@@ -40,7 +40,8 @@ python apps\mobile\scripts\generate_assets.py
 
 ### 1.3 构建脚本
 
-前置：JDK 17+（本机实测 JDK 25）、Android SDK（platforms;android-37、build-tools 37.0.0）、
+前置：Node.js 24+（Capacitor CLI 9 要求；本机实测 24.14.1）、JDK 17+（本机实测 JDK 25）、
+Android SDK（platforms;android-37、build-tools 37.0.0）、
 `frontend` 与 `apps/mobile` 已 `npm install`。脚本会自动查找 `%LOCALAPPDATA%\Android\Sdk` 与 `JAVA_HOME`。
 
 ```powershell

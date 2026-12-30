@@ -56,7 +56,7 @@ FastAPI backend (backend/app/) ───── PostgreSQL (production, Alembic) 
 | OS | Windows 10/11 x64 |
 | Python | 3.12 x64 for the backend; a separate 3.13 x64 environment (`.venv-f5`) for local F5-TTS |
 | GPU (optional) | An NVIDIA GPU with a recent driver; only local F5-TTS needs it, and the CPU fallback is very slow |
-| Node.js | 20+ (tested with 24.14.1 / npm 11.11.0) |
+| Node.js | 20+ (tested with 24.14.1 / npm 11.11.0); Android packaging with Capacitor CLI 9 requires 24+ |
 | Browser | Edge or Chrome with WebGL2 |
 | Disk | roughly 10–15 GB free for models, two virtual environments and dependencies |
 | Network | needed for Python/npm packages, model downloads and an external LLM API |

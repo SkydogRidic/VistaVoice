@@ -56,7 +56,7 @@ FastAPI 后端（backend/app/） ───── PostgreSQL（正式/联调，Al
 | 操作系统 | Windows 10/11 x64 |
 | Python | 主后端 3.12 x64；本机 F5-TTS 使用单独的 3.13 x64 虚拟环境（`.venv-f5`） |
 | GPU（可选） | NVIDIA GPU 与可用的较新驱动；只有本机 F5-TTS 需要，无 GPU 时仍可用 CPU 运行但很慢 |
-| Node.js | 20 以上（实测 24.14.1 / npm 11.11.0） |
+| Node.js | 20 以上（实测 24.14.1 / npm 11.11.0）；Android 打包的 Capacitor CLI 9 需要 24 以上 |
 | 浏览器 | Edge 或 Chrome，支持 WebGL2 |
 | 磁盘 | 约 10–15 GB 空余，给模型、两个虚拟环境和依赖 |
 | 网络 | 需要下载 Python/npm 包、模型，并访问外部大模型 API |
