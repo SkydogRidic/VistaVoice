@@ -26,6 +26,10 @@ export interface SpeakPayload {
   audioUrl?: string;
   visemes?: Viseme[];
   speed?: number;
+  /** 第三阶段：按游客当前搭配的声线合成回答语音（不传则用数字人绑定声线） */
+  voiceId?: string;
+  /** 第三阶段：景区 id，用于接口校验声线是否在可用范围内 */
+  areaId?: string;
   /** 音频已解码并真正开始播放的时机；调用方用它同步“显示文本”与“开口”。 */
   onPlaybackStart?: () => void;
 }

@@ -42,6 +42,9 @@ ADDED_COLUMNS = (
     ("qa_log", "avatar_id", "TEXT NOT NULL DEFAULT ''"),
     ("qa_log", "voice_id", "TEXT NOT NULL DEFAULT ''"),
     ("qa_log", "persona_id", "TEXT NOT NULL DEFAULT ''"),
+    # ---- 第三阶段：路线/定位关联账号与设备 ----
+    ("route_plan", "guest_user_id", "INTEGER"),
+    ("route_plan", "device_id", "TEXT NOT NULL DEFAULT ''"),
 )
 ADDED_INDEXES = (
     ("idx_chunk_doc_version",

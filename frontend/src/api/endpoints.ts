@@ -24,6 +24,11 @@ import type {
   GuideOptions,
   GuidePersona,
   Hit,
+  ImportDraft,
+  ImportMeta,
+  ImportPublishResult,
+  ImportTask,
+  LocateRecord,
   LocateResult,
   LoginResponse,
   LlmSettings,
@@ -37,6 +42,7 @@ import type {
   ProgressResult,
   RecommendResult,
   RoutePlan,
+  RouteStateResult,
   Scene,
   SearchTestResult,
   SkillInfo,
@@ -119,7 +125,7 @@ export const publicApi = {
   }) => api<RecommendResult>('/api/public/routes/recommend', { method: 'POST', body }),
   selectRoute: (routeId: string) => api<RoutePlan>(`/api/public/routes/${routeId}/select`, { method: 'POST' }),
   narration: (routeId: string) => api<Narration>(`/api/public/routes/${routeId}/narration`),
-  routeState: (routeId: string) => api<RoutePlan>(`/api/public/routes/${routeId}/state`),
+  routeState: (routeId: string) => api<RouteStateResult>(`/api/public/routes/${routeId}/state`),
   progress: (routeId: string, action: string, index?: number) =>
     api<ProgressResult>(`/api/public/routes/${routeId}/progress`, {
       method: 'POST',
@@ -128,6 +134,10 @@ export const publicApi = {
 
   locate: (body: { area_id: string; mode?: string; attraction_id?: string | null; code?: string | null; route_id?: string | null }) =>
     api<LocateResult>('/api/public/locate', { method: 'POST', body }),
+  routesMine: (areaId?: string) =>
+    api<{ items: RoutePlan[] }>(`/api/public/routes/mine${qs({ area_id: areaId })}`),
+  locateHistory: (areaId?: string) =>
+    api<{ items: LocateRecord[] }>(`/api/public/locate/history${qs({ area_id: areaId })}`),
 
   chunk: (chunkId: number) => api<ChunkDetail>(`/api/public/chunks/${chunkId}`),
   search: (body: { area_id: string; q: string; top_k?: number }) =>
@@ -148,6 +158,8 @@ export const publicApi = {
   trialQuota: () => api<TrialQuota>('/api/public/trial/quota'),
   voiceAudio: (body: { area_id: string; text: string; speed?: number }) =>
     api<Response>('/api/public/voice/audio', { method: 'POST', body, raw: true }),
+  voiceAnswer: (body: { area_id: string; text: string; voice_id?: string; speed?: number }) =>
+    api<Response>('/api/public/voice/answer', { method: 'POST', body, raw: true }),
   guideOptions: (areaId: string) =>
     api<GuideOptions>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-options`),
   guideConfig: (areaId: string) =>
@@ -376,4 +388,38 @@ export const adminApi = {
   patchFeedback: (feedbackId: number, body: { status: string; note?: string }) =>
     api(`/api/admin/feedback/${feedbackId}`, { method: 'PATCH', body }),
 
+  // ---- 第三阶段：资料自动导入 ----
+  importMeta: () => api<ImportMeta>('/api/admin/imports/meta'),
+  imports: (params: { area_id?: string; status?: string; limit?: number } = {}) =>
+    api<{ items: ImportTask[] }>(`/api/admin/imports${qs(params)}`),
+  importTask: (taskId: number) => api<ImportTask>(`/api/admin/imports/${taskId}`),
+  uploadImport: (areaId: string, file: File) => {
+    const form = new FormData();
+    form.append('area_id', areaId);
+    form.append('file', file, file.name);
+    return api<ImportTask>('/api/admin/imports', { method: 'POST', body: form });
+  },
+  retryImport: (taskId: number) =>
+    api<ImportTask>(`/api/admin/imports/${taskId}/retry`, { method: 'POST' }),
+  publishImport: (taskId: number, draftIds?: number[]) =>
+    api<ImportPublishResult>(`/api/admin/imports/${taskId}/publish`, {
+      method: 'POST', body: draftIds ? { draft_ids: draftIds } : {},
+    }),
+  discardImport: (taskId: number) =>
+    api<ImportTask>(`/api/admin/imports/${taskId}/discard`, { method: 'POST' }),
+  patchImportDraft: (draftId: number, body: {
+    title?: string; content?: string; fields?: Record<string, unknown>;
+  }) => api<ImportDraft>(`/api/admin/drafts/${draftId}`, { method: 'PATCH', body }),
+  discardImportDraft: (draftId: number) =>
+    api<ImportDraft>(`/api/admin/drafts/${draftId}/discard`, { method: 'POST' }),
+  restoreImportDraft: (draftId: number) =>
+    api<ImportDraft>(`/api/admin/drafts/${draftId}/restore`, { method: 'POST' }),
+  splitImportDraft: (draftId: number, at: number, title?: string) =>
+    api<{ draft: ImportDraft; created: ImportDraft }>(`/api/admin/drafts/${draftId}/split`, {
+      method: 'POST', body: title ? { at, title } : { at },
+    }),
+  mergeImportDrafts: (draftIds: number[], title?: string) =>
+    api<ImportDraft>('/api/admin/drafts/merge', {
+      method: 'POST', body: title ? { draft_ids: draftIds, title } : { draft_ids: draftIds },
+    }),
 };

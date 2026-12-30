@@ -28,6 +28,7 @@ _SERIAL_TABLES = {
     "performance", "knowledge_doc", "knowledge_chunk", "visit_record", "qa_log",
     "qa_log_chunk", "feedback", "api_key", "admin_user", "audit_log", "avatar_config",
     "emotion_log", "proactive_log", "report_snapshot", "scene_switch_log", "guest_user",
+    "locate_log", "import_task", "import_draft",
 }
 _INSERT_RE = re.compile(r"^\s*INSERT\s+(?:OR\s+\w+\s+)?INTO\s+([A-Za-z_][A-Za-z0-9_]*)", re.I)
 _INSERT_OR_IGNORE_RE = re.compile(r"^\s*INSERT\s+OR\s+IGNORE\s+INTO", re.I)

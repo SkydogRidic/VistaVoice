@@ -322,12 +322,14 @@ export function createLive2dAvatar(options: {
           try {
             const controller = new AbortController();
             fetchAbort = controller;
-            const response = await visitorFetch('/api/public/voice/audio', {
+            const voiceId = payload.voiceId || sceneContext?.voice?.id || '';
+            const response = await visitorFetch('/api/public/voice/answer', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                area_id: sceneContext?.areaId ?? '',
+                area_id: payload.areaId || sceneContext?.areaId || '',
                 text,
+                ...(voiceId ? { voice_id: voiceId } : {}),
                 speed: payload.speed && payload.speed > 0 ? payload.speed : 1,
               }),
               signal: controller.signal,
@@ -339,6 +341,10 @@ export function createLive2dAvatar(options: {
                 if (body.detail) detail = body.detail;
               } catch {
                 /* response is not JSON */
+              }
+              if (response.status === 401) detail = '登录后才能播放讲解语音';
+              if (response.status === 503 || response.status === 504) {
+                detail = `${detail}（可稍后点「再听一遍」重试）`;
               }
               throw new Error(detail);
             }
@@ -374,10 +380,16 @@ export function createLive2dAvatar(options: {
             outputGain = null;
             activeAnalyser = null;
             currentState = 'idle';
-            setChip(`Live2D 声音暂不可用：${error instanceof Error ? error.message.slice(0, 80) : '未知错误'}`, 'warn');
+            const rawName = error instanceof Error ? error.name : '';
+            const rawMessage = error instanceof Error ? error.message : '未知错误';
+            const blocked = /NotAllowed/i.test(rawName) || /autoplay|play\(\)|用户手势|user gesture/i.test(rawMessage);
+            const readable = blocked
+              ? '浏览器阻止了自动播放，请点击「再听一遍」播放语音'
+              : rawMessage;
+            setChip(`Live2D 声音暂不可用：${readable.slice(0, 80)}`, 'warn');
             const current = settle;
             settle = null;
-            current?.reject(error instanceof Error ? error : new Error(String(error)));
+            current?.reject(new Error(readable));
           }
         })();
       });

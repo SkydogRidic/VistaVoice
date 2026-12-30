@@ -25,6 +25,13 @@ _DEFAULT_CANDIDATES = (
     BASE_DIR / "models" / "faster-whisper-large-v3",
 )
 
+# 第三阶段契约：接受 WAV / WebM / OGG / MP4 / M4A / MP3；按文件头识别，不信任扩展名。
+ALLOWED_FORMATS = ("wav", "webm", "ogg", "mp4", "m4a", "mp3")
+FORMAT_LABELS = {
+    "wav": "WAV", "webm": "WebM", "ogg": "OGG", "mp4": "MP4", "m4a": "M4A", "mp3": "MP3",
+}
+MAX_BYTES = 20 * 1024 * 1024
+
 
 def _cfg(name: str, default=None):
     section = getattr(get_config(), "asr", None)
@@ -53,6 +60,9 @@ def status() -> dict:
         "available": bool(path) and bool(_cfg("enabled", True)),
         "loaded": _model is not None,
         "error": _load_error,
+        "formats": list(ALLOWED_FORMATS),
+        "max_bytes": MAX_BYTES,
+        "max_duration_sec": float(_cfg("max_duration_sec", 30) or 30),
         "message": (
             "已加载本机转写模型" if _model is not None
             else "已找到模型，首次识别时加载" if path else "未找到 faster-whisper 模型；请安装或配置模型路径"
@@ -99,12 +109,40 @@ def warmup() -> None:
         logger.info("faster-whisper 预热未完成：%s", exc)
 
 
-def transcribe(data: bytes, filename: str = "speech.webm") -> dict:
-    """把浏览器上传的音频转成中文文本；返回 text 与耗时。"""
+def sniff_format(data: bytes) -> str:
+    """按魔数识别音频格式；识别不了返回空串。"""
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "wav"
+    if data[:4] == b"\x1a\x45\xdf\xa3":
+        return "webm"
+    if data[:4] == b"OggS":
+        return "ogg"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12]
+        return "m4a" if brand in (b"M4A ", b"M4B ", b"M4P ") else "mp4"
+    if data[:3] == b"ID3" or (len(data) >= 2 and data[0] == 0xFF and (data[1] & 0xE0) == 0xE0):
+        return "mp3"
+    # 少数浏览器录出的 WebM 前导字节略有差异，再认一次 EBML 文档类型
+    if b"webm" in data[:64].lower():
+        return "webm"
+    return ""
+
+
+def validate_audio(data: bytes, filename: str = "") -> str:
+    """校验音频：非空、大小、格式（魔数）。返回识别出的格式名；不合法抛 ValueError。"""
     if not data:
         raise ValueError("录音为空")
-    if len(data) > 20 * 1024 * 1024:
+    if len(data) > MAX_BYTES:
         raise ValueError("录音超过 20MB 上限")
+    fmt = sniff_format(data)
+    if not fmt:
+        raise ValueError("不支持的音频格式，请上传 WAV / WebM / M4A / MP4 / OGG / MP3 录音")
+    return fmt
+
+
+def transcribe(data: bytes, filename: str = "speech.webm") -> dict:
+    """把浏览器上传的音频转成中文文本；返回 text 与耗时。"""
+    fmt = validate_audio(data, filename)
     limit = float(_cfg("max_duration_sec", 30) or 0)
     if limit > 0:
         duration = _probe_duration(data)
@@ -128,6 +166,8 @@ def transcribe(data: bytes, filename: str = "speech.webm") -> dict:
         "language": getattr(info, "language", language),
         "duration_sec": round(float(getattr(info, "duration", 0) or 0), 2),
         "took_ms": int((time.perf_counter() - started) * 1000),
+        "format": fmt,
+        "bytes": len(data),
     }
 
 

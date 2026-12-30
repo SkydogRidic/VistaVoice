@@ -80,6 +80,15 @@ voice:
   app_id: ""
   access_token: ""
   base_url: "https://openspeech.bytedance.com"
+  # 第三阶段：回答语音合成的上限、超时、重试与本机并发队列
+  max_answer_chars: 600       # 单次回答语音最长字数，超出在句末截断（响应头 X-VistaVoice-Truncated=1）
+  sample_max_chars: 120       # 声线试听最长字数
+  remote_timeout_sec: 60      # 豆包合成读取超时
+  local_timeout_sec: 180      # 本机 F5 合成读取超时
+  retries: 1                  # 供应商瞬时错误时重试次数（每次重试前等待 retry_backoff_sec）
+  retry_backoff_sec: 0.4
+  f5_max_concurrent: 1        # 本机 F5 同时合成的请求数（显卡显存有限，默认串行）
+  f5_queue_timeout_sec: 30    # F5 队列等待上限，超过返回 503「语音合成繁忙，请稍后再试」
   # 开源后备：本机 F5-TTS v1 Base worker（默认 http://127.0.0.1:8770）
   local_url: "http://127.0.0.1:8770"
   # 默认由 start-demo.ps1 用项目根目录的 .venv-f5 启动 worker；
@@ -108,3 +117,12 @@ asr:
 # ---------- 未登录游客每日文字试聊额度（管理后台可覆盖） ----------
 trial:
   daily_limit: 3
+
+# ---------- 第三阶段：资料自动导入（上传 → 解析 → LLM 草稿 → 人工审核发布） ----------
+imports:
+  max_bytes: 20971520          # 单个资料文件上限 20 MiB
+  max_chars: 200000            # 解析后参与抽取的文本上限（超出截断并在任务 meta 里标记）
+  segment_chars: 5000          # 每次发给大模型的文本段长度
+  max_segments: 12             # 单份资料最多调用模型抽取的段数
+  worker_enabled: true         # 进程内后台 worker；设为 false 时不自动消费队列（测试/手动处理）
+  poll_seconds: 0.5            # worker 轮询间隔

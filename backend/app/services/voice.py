@@ -14,12 +14,14 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import threading
 import time
 import uuid
 import wave
+from contextlib import contextmanager
 from pathlib import Path
 
 import requests
@@ -74,6 +76,77 @@ def _sample_file_path(value: object) -> Path:
 def _cfg(name: str, default: str = "") -> str:
     section = getattr(get_config(), "voice", None)
     return str(getattr(section, name, "") or "").strip() or default
+
+
+def _cfg_int(name: str, default: int) -> int:
+    section = getattr(get_config(), "voice", None)
+    value = getattr(section, name, default)
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _cfg_float(name: str, default: float) -> float:
+    section = getattr(get_config(), "voice", None)
+    value = getattr(section, name, default)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+_TTS_GATE_LOCK = threading.Lock()
+_TTS_GATE: threading.BoundedSemaphore | None = None
+_TTS_GATE_SIZE = 0
+
+
+def _tts_gate() -> threading.BoundedSemaphore:
+    """F5 并发队列：最多 f5_max_concurrent 个合成同时跑，避免把本机显存打爆。"""
+    global _TTS_GATE, _TTS_GATE_SIZE
+    size = max(1, _cfg_int("f5_max_concurrent", 1))
+    with _TTS_GATE_LOCK:
+        if _TTS_GATE is None or _TTS_GATE_SIZE != size:
+            _TTS_GATE = threading.BoundedSemaphore(size)
+            _TTS_GATE_SIZE = size
+        return _TTS_GATE
+
+
+@contextmanager
+def _f5_slot():
+    gate = _tts_gate()
+    wait = max(0.0, _cfg_float("f5_queue_timeout_sec", 30))
+    if not gate.acquire(timeout=wait):
+        raise VoiceError("本机语音合成正忙，请稍后再试", 503)
+    try:
+        yield
+    finally:
+        gate.release()
+
+
+def reset_tts_queue() -> None:
+    """测试/配置重载用：丢掉当前队列状态，下一次合成按新并发数创建。"""
+    global _TTS_GATE, _TTS_GATE_SIZE
+    with _TTS_GATE_LOCK:
+        _TTS_GATE = None
+        _TTS_GATE_SIZE = 0
+
+
+def answer_text_limit() -> int:
+    return max(1, _cfg_int("max_answer_chars", 600))
+
+
+def prepare_answer_text(text: str, max_chars: int | None = None) -> tuple[str, bool]:
+    """回答语音文本规范化与限长：超出上限时尽量在句末截断，返回 (文本, 是否截断)。"""
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    limit = max(1, int(max_chars or answer_text_limit()))
+    if len(cleaned) <= limit:
+        return cleaned, False
+    head = cleaned[:limit]
+    cut = max((head.rfind(mark) for mark in "。！？；.!?;"), default=-1)
+    if cut >= limit // 2:
+        head = head[:cut + 1]
+    return head.rstrip(), True
 
 
 def auth_settings() -> dict:
@@ -563,9 +636,12 @@ def _synthesize_remote(text: str, row: dict | VoiceError, speed: float = 1.0,
         },
     }
     try:
+        read_timeout = max(5.0, _cfg_float("remote_timeout_sec", 60))
         response = requests.post(
             auth["base_url"] + "/api/v3/tts/unidirectional/sse",
-            headers=headers, json=payload, stream=True, timeout=(10, 90))
+            headers=headers, json=payload, stream=True, timeout=(10, read_timeout))
+    except requests.Timeout:
+        raise VoiceError("豆包语音合成超时，请稍后重试", 504) from None
     except requests.RequestException as exc:
         raise VoiceError(f"连接豆包语音合成失败：{exc}", 502) from None
     try:
@@ -627,11 +703,14 @@ def _synthesize_local(text: str, voice: dict, speed: float = 1.0) -> tuple[bytes
     if not reference_text:
         raise VoiceError("这个本机声线没有参考文字稿（旧版声线），请在声音库重新创建一条 F5-TTS 声线")
     try:
+        read_timeout = max(10.0, _cfg_float("local_timeout_sec", 180))
         response = requests.post(
             local_tts_url() + "/synthesize",
             json={"text": text, "speaker_wav": str(sample_file),
                   "reference_text": reference_text, "speed": speed},
-            timeout=(5, 240))
+            timeout=(5, read_timeout))
+    except requests.Timeout:
+        raise VoiceError("本机开源声音合成超时，请稍后重试", 504) from None
     except requests.RequestException as exc:
         raise VoiceError("本机开源声音引擎未启动，请先运行 start-demo.ps1：" + str(exc)[:160], 503) from None
     if response.status_code >= 400:
@@ -646,8 +725,26 @@ def _synthesize_local(text: str, voice: dict, speed: float = 1.0) -> tuple[bytes
     return response.content, response.headers.get("content-type", "audio/wav").split(";")[0]
 
 
+def _synthesize_with_retry(provider, text: str, voice: dict, speed: float,
+                           fmt: str) -> tuple[bytes, str]:
+    attempts = 1 + max(0, _cfg_int("retries", 1))
+    backoff = max(0.0, _cfg_float("retry_backoff_sec", 0.4))
+    last: VoiceError | None = None
+    for attempt in range(attempts):
+        try:
+            return provider.synthesize(text, voice, speed=speed, fmt=fmt)
+        except VoiceError as exc:
+            last = exc
+            # 只对供应商瞬时错误（连接中断/超时）重试；未配置、未就绪、鉴权失败等重试无意义。
+            if exc.status not in (502, 504) or attempt + 1 >= attempts:
+                raise
+        if backoff:
+            time.sleep(backoff)
+    raise last or VoiceError("语音合成失败，请稍后重试", 502)
+
+
 def synthesize(text: str, voice: dict, speed: float = 1.0,
-               fmt: str = "mp3", max_chars: int = 300) -> tuple[bytes, str]:
+               fmt: str | None = None, max_chars: int = 300) -> tuple[bytes, str]:
     text = (text or "").strip()
     if not text:
         raise VoiceError("试听文本不能为空")
@@ -655,8 +752,16 @@ def synthesize(text: str, voice: dict, speed: float = 1.0,
         raise VoiceError(f"文本最长 {max_chars} 字", 422)
     if voice.get("status") != "ready":
         raise VoiceError("这个音色还没有就绪，暂时不能试听")
+    if not int(voice.get("enabled", 1) or 0):
+        raise VoiceError("这个音色已停用，暂时不能合成语音", 409)
     from app.services.tts_providers import provider_for
-    return provider_for(voice).synthesize(text, voice, speed=speed, fmt=fmt)
+    provider = provider_for(voice)
+    if fmt is None:
+        fmt = "wav" if provider.key == LOCAL_PROVIDER else "mp3"
+    if provider.key == LOCAL_PROVIDER:
+        with _f5_slot():
+            return _synthesize_with_retry(provider, text, voice, speed, fmt)
+    return _synthesize_with_retry(provider, text, voice, speed, fmt)
 
 
 def update_voice(conn: sqlite3.Connection, voice_id: str, *,

@@ -230,6 +230,8 @@ CREATE TABLE IF NOT EXISTS route_plan (
     id              TEXT PRIMARY KEY,             -- uuid hex
     area_id         TEXT NOT NULL REFERENCES scenic_area(id) ON DELETE CASCADE,
     session_id      TEXT NOT NULL DEFAULT '',
+    guest_user_id   INTEGER,                      -- 登录游客 id（第三阶段关联；匿名为空）
+    device_id       TEXT NOT NULL DEFAULT '',     -- 设备 id（第三阶段关联；匿名按设备找回）
     title           TEXT NOT NULL,
     tags            TEXT DEFAULT '',              -- 逗号分隔
     total_minutes   INTEGER NOT NULL DEFAULT 0,
@@ -492,3 +494,71 @@ CREATE TABLE IF NOT EXISTS guest_guide_config (
     PRIMARY KEY (guest_user_id, area_id)
 );
 CREATE INDEX IF NOT EXISTS idx_guest_guide_area ON guest_guide_config(area_id);
+
+-- ============================================================
+-- 第三阶段：弱定位记录、资料自动导入任务与草稿（不自动发布）
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS locate_log (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    area_id        TEXT NOT NULL REFERENCES scenic_area(id) ON DELETE CASCADE,
+    guest_user_id  INTEGER,
+    device_id      TEXT NOT NULL DEFAULT '',
+    mode           TEXT NOT NULL DEFAULT 'auto',   -- auto / qr / manual / route / blind
+    attraction_id  TEXT,
+    route_id       TEXT,
+    code           TEXT NOT NULL DEFAULT '',
+    confidence     REAL NOT NULL DEFAULT 0,
+    message        TEXT NOT NULL DEFAULT '',
+    created_at     TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_locate_guest  ON locate_log(guest_user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_locate_device ON locate_log(device_id, created_at);
+
+CREATE TABLE IF NOT EXISTS import_task (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    area_id           TEXT NOT NULL REFERENCES scenic_area(id) ON DELETE CASCADE,
+    filename          TEXT NOT NULL,
+    file_ext          TEXT NOT NULL DEFAULT '',
+    file_size         INTEGER NOT NULL DEFAULT 0,
+    file_sha256       TEXT NOT NULL DEFAULT '',
+    source_path       TEXT NOT NULL DEFAULT '',
+    doc_kind          TEXT NOT NULL DEFAULT '',    -- structured / long_doc（自动识别）
+    status            TEXT NOT NULL DEFAULT 'queued',
+                      -- queued / parsing / extracting / draft_ready / published / discarded / failed
+    progress          INTEGER NOT NULL DEFAULT 0,
+    error             TEXT NOT NULL DEFAULT '',
+    parsed_chars      INTEGER NOT NULL DEFAULT 0,
+    parsed_blocks     INTEGER NOT NULL DEFAULT 0,
+    draft_count       INTEGER NOT NULL DEFAULT 0,
+    published_count   INTEGER NOT NULL DEFAULT 0,
+    knowledge_doc_id  INTEGER,
+    meta_json         TEXT NOT NULL DEFAULT '{}',
+    created_by        TEXT NOT NULL DEFAULT '',
+    published_by      TEXT NOT NULL DEFAULT '',
+    published_at      TEXT,
+    created_at        TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at        TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_import_task_area   ON import_task(area_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_import_task_status ON import_task(status);
+
+CREATE TABLE IF NOT EXISTS import_draft (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id         INTEGER NOT NULL REFERENCES import_task(id) ON DELETE CASCADE,
+    area_id         TEXT NOT NULL REFERENCES scenic_area(id) ON DELETE CASCADE,
+    kind            TEXT NOT NULL,                 -- knowledge / attraction / performance
+    title           TEXT NOT NULL DEFAULT '',
+    content         TEXT NOT NULL DEFAULT '',
+    fields_json     TEXT NOT NULL DEFAULT '{}',
+    issues_json     TEXT NOT NULL DEFAULT '[]',
+    fingerprint     TEXT NOT NULL DEFAULT '',
+    status          TEXT NOT NULL DEFAULT 'pending', -- pending / published / discarded
+    seq             INTEGER NOT NULL DEFAULT 0,
+    published_ref   TEXT NOT NULL DEFAULT '',
+    published_at    TEXT,
+    published_by    TEXT NOT NULL DEFAULT '',
+    created_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_import_draft_task ON import_draft(task_id, kind, seq);
