@@ -45,12 +45,12 @@ export function VisitorShell() {
     }
   }, [scenes, sceneId]);
 
-  // 原生 APP 首次启动（或清除应用数据后）必须先完成景区 + 导游配置；
-  // 完成后写入 onboarded，之后直接进入上次选择的景区。
+  // 未登录的匿名用户首次进入（或清除应用数据后）必须先完成景区 + 导游配置；
+  // 已登录用户直接沿用账号/景点配置，不强制进入配置页。
   useEffect(() => {
     if (!isCapacitorNative()) return;
-    if (!isOnboarded() && page !== 'setup') navigate('/visitor/setup', { replace: true });
-  }, [page, navigate]);
+    if (!user && !isOnboarded() && page !== 'setup') navigate('/visitor/setup', { replace: true });
+  }, [page, navigate, user]);
 
   const scene: Scene | null = useMemo(
     () => scenes?.find((item) => item.id === sceneId) ?? scenes?.[0] ?? null,

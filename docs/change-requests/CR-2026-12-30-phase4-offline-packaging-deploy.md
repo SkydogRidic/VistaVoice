@@ -9,7 +9,7 @@
 | 分支 | `feat/phase4-offline-packaging-deploy` |
 | PR 标题 | `feat: 完成第四阶段离线、桌面打包、Docker/HTTPS 部署与首版验收` |
 | 变更基线 | `origin/main` @ `96351c0`（已包含第三阶段 PR #12） |
-| 关联 PR | [#13](https://github.com/SkydogRidic/VistaVoice/pull/13)（已合并）；真机联调记录与 Windows 安装器 perMachine 修复见 [#14](https://github.com/SkydogRidic/VistaVoice/pull/14)（已合并）；Android 首开引导/启动页/缓存/入口修复见 [#16](https://github.com/SkydogRidic/VistaVoice/pull/16) |
+| 关联 PR | [#13](https://github.com/SkydogRidic/VistaVoice/pull/13)（已合并）；真机联调记录与 Windows 安装器 perMachine 修复见 [#14](https://github.com/SkydogRidic/VistaVoice/pull/14)（已合并）；Android 首开引导/启动页/缓存/入口修复见 [#16](https://github.com/SkydogRidic/VistaVoice/pull/16)（已合并）；桌面画廊/浅色管理端/山水小娟见 [#15](https://github.com/SkydogRidic/VistaVoice/pull/15)（已合并，冲突在 main 解决） |
 | 关联路线图 | [feature-roadmap.md](../feature-roadmap.md) 第四阶段（第 22–27 项） |
 
 ## 1. 背景与目标
@@ -78,6 +78,24 @@
 | [frontend/src/visitor/Welcome.tsx](../../frontend/src/visitor/Welcome.tsx)、[Me.tsx](../../frontend/src/visitor/Me.tsx)、[visitor.css](../../frontend/src/visitor.css) | 修改 | 首页移除「我的导游」按钮；「我的」页入口改为「配置导游形象 / 声线 / 性格」；清除离线缓存在线时自动重载刷新场景与背景 |
 | [apps/mobile/scripts/generate_assets.py](../../apps/mobile/scripts/generate_assets.py)、`res/drawable-nodpi/splash_logo.png`、[styles.xml](../../apps/mobile/android/app/src/main/res/values/styles.xml) | 修改 | Android 12+ 启动页改用带绿色底的完整 `splash_logo`（修复米白 V 在米白底上不可见） |
 
+### 2.4.2 2026-12-31 晚：合并 PR15 与启动规则调整
+
+- 合并 PR15（`feat/desktop-guide-admin-light`，fork PR）：保留 PR15 的桌面景区画廊 `/`（Portal）、
+  `/scene/:sceneId`、`/xiaojuan` 预览、管理端浅色改版（styles.css 与 8 个 admin 页面）、山水小娟 Live2D
+  资产与 `xiaojuan.ts`、`GuidePicker` 桌面讲解员选择、本机/景区原声试听；同时保留第二至第四阶段的
+  服务器导游配置、`/voice/answer` 回答语音、离线缓存、弱网守卫、聊天历史和首开配置页。
+  PR15 新增的 `frontend/src/visitor/guide.ts` 重命名为 `portalGuide.ts`（context 字段 `portalGuide`），
+  避免与现有 `Guide.tsx` 在 Windows 大小写不敏感下冲突；`DigitalHumanStage` 仍通过 `guide` prop 接收 PR15 的 Guide。
+- 启动规则按用户新要求调整：`App.tsx` 的 `RootEntry` 依据 `VisitorAuthContext` 的登录态决定入口——
+  **未登录每次启动都进入 `/visitor/setup`**（即使本机 `vv.visitor.onboarded=1`），**已登录直接进入**
+  `/visitor/welcome` 并沿用上次景区。配置页新增「登录 / 注册」入口，登录成功后直接进入景区。
+  `onboarding.ts` 新增 `nativeStartRoute(hasUser)`；`VisitorShell` 守卫仅针对未登录且未完成本次配置。
+- 验证：`npm run typecheck`、`npm test`（8 文件 45 项）、`npm run build` 通过；
+  `node test/portal-guide-check.mjs`（PR15 桌面画廊/讲解员/对话/路线）通过；
+  新增 `frontend/test/native-start-check.mjs`（Playwright 注入 `Capacitor.isNativePlatform=true`）验证
+  未登录即使 onboarded=1 仍进入 `/visitor/setup`、已登录进入 `/visitor/welcome`。
+  真机在此时已断开 ADB，因此启动规则以原生壳模拟验证；APK/安装包已用合并后的前端与资源重建。
+
 ### 2.5 部署与后台（第 26 项）
 
 | 文件 | 变更 | 说明 |
@@ -122,18 +140,19 @@
 | --- | --- |
 | 后端全量 SQLite 测试 | `199 passed, 2 skipped`（10 项第四阶段部署/worker/Compose 配置测试；2 项 PostgreSQL 专属跳过） |
 | 前端静态检查 | `npm run typecheck` 通过 |
-| 前端单元测试 | `npm test`：8 个文件 44 项全部通过（新增离线 10 项 + 首开配置持久化 4 项） |
+| 前端单元测试 | `npm test`：8 个文件 45 项全部通过（新增离线 10 项 + 首开配置/启动路由 5 项） |
 | 前端生产构建 | `npm run build` 通过（Vite 大 chunk 提示沿用） |
 | OpenAPI/类型 | 导出 `docs/phase4/openapi.json`（118 条路径，version 0.5.0）；`npm run generate:api` 重新生成 `schema.d.ts` |
 | 浏览器冒烟（离线+桌面） | `node test/phase4-ui-check.mjs` 通过：断网后横幅/缓存首页/景点详情/背景 blob/对话守卫/恢复；管理端 4 视口×6 页无横向溢出；API 拦截时横幅保留会话并恢复；详见 [acceptance.md](../phase4/acceptance.md) |
-| Android debug APK | 构建成功（含 2026-12-31 首开引导/启动页修复重建），20.97 MB；`aapt2`：`com.vistavoice.guide` / versionName 1.0.0 / versionCode 1 / targetSdk 37；权限仅 INTERNET/RECORD_AUDIO/MODIFY_AUDIO_SETTINGS（+AndroidX 内部）；debug `cleartextTrafficPermitted=true` |
-| Android release APK | 构建成功并签名（V2，本地自签 `CN=VistaVoice`），17.08 MB；`aapt2` 确认最终资源 `cleartextTrafficPermitted=false`；`apksigner verify` 通过 |
-| Windows 安装包 | Tauri 2 NSIS 构建成功：`VistaVoice-Admin-1.0.0-release-x64-setup.exe`（19.39 MB）；首版 `currentUser` 在真实桌面报“无法打开要写入的文件 …\AppData\Local\VistaVoice Admin\vistavoice-admin.exe”（手工复制同路径成功，属 NSIS 低完整性令牌问题），改为 `perMachine`（UAC 提权）重建后由用户确认安装/运行成功 |
+| Android debug APK | 构建成功（含 PR15 山水小娟等资源、最新启动规则重建），28.65 MB；`aapt2`：`com.vistavoice.guide` / versionName 1.0.0 / versionCode 1 / targetSdk 37；权限仅 INTERNET/RECORD_AUDIO/MODIFY_AUDIO_SETTINGS（+AndroidX 内部）；debug `cleartextTrafficPermitted=true` |
+| Android release APK | 构建成功并签名（V2，本地自签 `CN=VistaVoice`），24.33 MB；`aapt2` 确认最终资源 `cleartextTrafficPermitted=false`；`apksigner verify` 通过 |
+| Windows 安装包 | Tauri 2 NSIS 构建成功：`VistaVoice-Admin-1.0.0-release-x64-setup.exe`（25.19 MB，含 PR15 浅色/画廊资源）；首版 `currentUser` 在真实桌面报“无法打开要写入的文件 …\AppData\Local\VistaVoice Admin\vistavoice-admin.exe”（手工复制同路径成功，属 NSIS 低完整性令牌问题），改为 `perMachine`（UAC 提权）重建后由用户确认安装/运行成功 |
 | 生产 Docker | `docker compose config`（含 `--profile https`）通过；`build`/`up` 成功，`db healthy → migrate(0001→0003) → api healthy + worker → web`；经 web 健康检查 0.5.0/PostgreSQL、管理员登录、建景区、上传背景并访问 `/media`、公开目录、SSE（meta/search/delta）；Edge 直连 Docker web 完成管理端登录与游客首页背景加载；`backup.sh → restore.sh` 测试栈演练通过。详见 [acceptance.md](../phase4/acceptance.md) 5.2 |
 | GitHub Actions CI | PR #13 run `52775991850`（commit `4481a69`）五个 job 全部 success：backend、frontend、android（debug APK artifact）、desktop（NSIS artifact）、docker（config + build api/web） |
 | 2026-12-31 真机联调（HONOR 70 / Android 14） | 首次局域网配置（192.168.68.150:8765）、匿名 3 条试聊与第 4 条登录弹窗、注册 `honor70e2e`、我的导游 Hiyori + 活泼小伙伴 + X-Juan 保存、Live2D、豆包试听与回答语音、真实 LLM 问答/引用、强制停止重开恢复登录与历史、切拈花湾用 F5 回答语音、路线生成/播放/最近路线恢复、手动/按路线定位、管理端改主题 `#336699`/背景后手机生效与背景 blob 缓存、真实 LLM 导入 3 条草稿发布后手机问答命中“星海亭 36 米”、账号禁用/启用/重置密码与手机登录、WebView/服务器层离线模拟、录音上传 ASR → 编辑 → 发送。详见 [android-device-test-report.md](../phase4/android-device-test-report.md) |
 | 2026-12-31 Windows 桌面人工确认 | 用户确认 perMachine 安装包安装/启动、首次配置服务器、admin 登录、运营总览/景区与素材/资料导入/系统管理页面、服务器地址切换（192.168.68.150 ↔ 127.0.0.1）均成功 |
 | 2026-12-31 手机端用户反馈修复 | 启动页绿底完整 logo 可见；清除数据后的首开进入 `/visitor/setup`（景区 + 形象/声线/性格），选拈花湾/Mark/博学考据派完成后进入对应景区，重开直接进该景区且不再显示配置页；切回灵山并清缓存后背景恢复默认 `/art/ling.webp` / `#28594f`；首页移除「我的导游」，入口在「我的」→「配置导游形象 / 声线 / 性格」。详见 [android-device-test-report.md](../phase4/android-device-test-report.md) 第 12 节 |
+| 2026-12-31 PR15 合并与新启动规则 | PR15 冲突合并通过（桌面画廊、浅色管理端、山水小娟、GuidePicker）；`portal-guide-check.mjs` 与 `native-start-check.mjs` 通过；未登录每次启动进入景区/导游配置页（含 onboarded=1 场景），已登录直接进入景区。详见报告第 13 节 |
 | 未在本轮验证 | Android release 包真实 HTTPS 联网（无公网域名）、手机系统真实飞行模式/断网重开（按用户要求未改手机网络/热点）、低端机降级/屏幕比例矩阵、目标语音句 ASR 准确率；Windows 卸载流程、WebView2 缺失自动安装与真实 150% 缩放的窗口观感；生产 Compose 卷放 faster-whisper 模型的真实 ASR |
 
 ## 5. 已知风险与缓解
@@ -185,7 +204,7 @@
 - [ ] 审核 Tauri 配置（版本、最小窗口、NSIS 安装模式、WebView2 Bootstrapper、不含服务端）；
 - [ ] 审核生产 Compose（服务/依赖/卷/健康检查/worker 拆分/nginx SSE/可选 HTTPS）；确认 `.env.example` 无真实密钥；
 - [ ] 审核环境变量覆盖与 `XJ_LLM_API_KEY` 兼容、worker 入口；
-- [ ] 复跑后端 199 项、前端 44 项、构建、浏览器冒烟；
+- [ ] 复跑后端 199 项、前端 45 项、构建、浏览器冒烟；
 - [x] 在真实 Android 真机（HONOR 70）与真实 Windows 桌面完成端到端联调并更新记录（2026-12-31）；
 - [ ] 在域名 HTTPS 环境补做 Android release 包联网验收，并补做清单 K 节剩余项；
 - [ ] 确认 OpenAPI（118 路径，0.5.0）与 `schema.d.ts` 一致；

@@ -640,3 +640,6 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .visitor-shell[data-onboarding="true"] { --foot: 0px; }
 .visitor-shell[data-onboarding="true"] .visitor-nav { display: none !important; }
 .visitor-shell[data-onboarding="true"] .visitor-main { padding-bottom: 28px; }
+
+.setup-login-row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 10px; }
+

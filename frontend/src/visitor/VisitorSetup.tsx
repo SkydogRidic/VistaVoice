@@ -6,6 +6,7 @@ import { DigitalHumanStage } from '../avatar/DigitalHumanStage';
 import { useVisitorAuth } from '../auth/VisitorAuthContext';
 import { useVisitor } from './VisitorContext';
 import { markOnboarded, writeSelectedScene } from './onboarding';
+import { VisitorAuthDialog } from './VisitorAuthDialog';
 
 const EMPTY = { avatar_id: '', voice_id: '', persona_id: '' };
 
@@ -21,6 +22,7 @@ export function VisitorSetup() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [brokenPreview, setBrokenPreview] = useState<Record<string, boolean>>({});
+  const [authOpen, setAuthOpen] = useState(false);
 
   const enabledScenes = useMemo(() => scenes.filter((item) => item.enabled), [scenes]);
   // 切换景区后旧 options 仍会在 useApi 的 state 中短暂保留，必须确认属于当前景区才渲染。
@@ -35,6 +37,11 @@ export function VisitorSetup() {
     });
     setError('');
   }, [scene?.id, guide?.area_id, guide?.avatar_id, guide?.voice_id, guide?.persona_id]);
+
+  // 从配置页直接登录/注册后，已登录用户直接进入景区，不再要求完成匿名配置。
+  useEffect(() => {
+    if (user) navigate('/visitor/welcome', { replace: true });
+  }, [user, navigate]);
 
   const avatar = useMemo(
     () => (options ? options.avatars.find((item) => item.id === combo.avatar_id) ?? options.default.avatar ?? null : null),
@@ -101,6 +108,14 @@ export function VisitorSetup() {
           完成后会直接进入你选择的景区；之后可在「我的」里修改导游形象、声线与性格。
           {user ? ' 当前配置会保存到你的账号。' : ' 当前未登录，配置会保存在本机，登录后可同步到账号。'}
         </p>
+        {!user ? (
+          <div className="setup-login-row">
+            <span className="me-note">已有账号？登录后下次打开可直接进入景区。</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAuthOpen(true)}>
+              登录 / 注册
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <section className="me-card">
@@ -252,6 +267,7 @@ export function VisitorSetup() {
         </button>
         {error ? <p role="alert" className="login-err" style={{ margin: 0 }}>{error}</p> : null}
       </div>
+      <VisitorAuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
   );
 }

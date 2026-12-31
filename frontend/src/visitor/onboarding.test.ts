@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   ONBOARDED_KEY, SELECTED_SCENE_KEY, hasCompletedSetup, isOnboarded, markOnboarded,
-  readSelectedScene, writeSelectedScene,
+  nativeStartRoute, readSelectedScene, writeSelectedScene,
 } from './onboarding';
 
 beforeEach(() => {
@@ -36,5 +36,13 @@ describe('首次启动配置状态', () => {
     writeSelectedScene('lingshan');
     writeSelectedScene('');
     expect(readSelectedScene()).toBe('lingshan');
+  });
+
+  it('启动入口以登录态为准：未登录每次都进配置页，已登录直接进景区', () => {
+    // 即使本机之前配置过（onboarded=1 + 已选景区），未登录再次启动仍然进入配置页
+    writeSelectedScene('nianhuawan');
+    markOnboarded();
+    expect(nativeStartRoute(false)).toBe('/visitor/setup');
+    expect(nativeStartRoute(true)).toBe('/visitor/welcome');
   });
 });

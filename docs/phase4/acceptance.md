@@ -24,8 +24,8 @@ npm run build
 - 后端（SQLite）：**199 passed, 2 skipped**（2 项 PostgreSQL 专属跳过；较第三阶段 +10 项，见
   `backend/tests/test_phase4_deploy.py`：环境变量覆盖、LLM 环境别名/端点覆盖、worker 委托与轮询下限、
   生产 Compose 服务/卷/健康检查/nginx SSE 配置、`.env.example` 不含真实密钥等）。
-- 前端：`typecheck` 通过；`npm test` **8 个文件 44 项全部通过**（新增 `src/lib/offline.test.ts` 10 项、
-  `src/visitor/onboarding.test.ts` 4 项：
+- 前端：`typecheck` 通过；`npm test` **8 个文件 45 项全部通过**（新增 `src/lib/offline.test.ts` 10 项、
+  `src/visitor/onboarding.test.ts` 5 项：
   缓存读写/容量淘汰/清除保留登录态、`cachedGet` 在线刷新与离线回退、HTTP 错误不吞、`api()` 网络失败转
   `ApiError(0)` 并含“需要联网”、401 仍视为可达、online 事件恢复 epoch）。
 - 前端生产构建：`npm run build` 通过（Vite 仅提示大 chunk）。
@@ -78,7 +78,7 @@ npm run build
       （aapt2：release 资源 `cleartextTrafficPermitted=false`）；
 - [x] release APK 用本地自签密钥签名，`apksigner verify --print-certs` 通过（V2 Signer，`CN=VistaVoice`）；
 - [x] `apps/mobile/scripts/build-android.ps1` 可重复产出并复制到 `release/`；密钥生成脚本与 `.gitignore` 完成；
-- [x] 产物：`release/VistaVoice-1.0.0-debug.apk`（20.97 MB，含 2026-12-31 首开引导/启动页修复）、`release/VistaVoice-1.0.0-release.apk`（17.08 MB）。
+- [x] 产物：`release/VistaVoice-1.0.0-debug.apk`（28.65 MB，含 PR15 山水小娟资源、启动页/首开修复与新启动规则）、`release/VistaVoice-1.0.0-release.apk`（24.33 MB）。
 - 2026-12-31 已真机实测：安装 debug APK 并清数据后的首次配置/局域网连接、匿名试聊 3 条与第 4 条登录引导、
   注册登录、我的导游（Hiyori + 活泼小伙伴 + X-Juan）保存、Live2D 渲染、豆包/F5 试听与回答语音、
   LLM 问答/引用、强制停止重开后的登录与历史恢复、景区切换、路线/定位、ASR 录音上传与编辑发送、
@@ -89,7 +89,7 @@ npm run build
 
 ## 4. Windows 管理端安装包（第 25 项）
 
-- [x] Tauri 2 NSIS 安装包构建成功：`release/VistaVoice-Admin-1.0.0-release-x64-setup.exe`（19.39 MB）；
+- [x] Tauri 2 NSIS 安装包构建成功：`release/VistaVoice-Admin-1.0.0-release-x64-setup.exe`（25.19 MB，含 PR15 管理端浅色/桌面画廊资源）；
 - [x] 版本 1.0.0（`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 同步）；
 - [x] NSIS `perMachine` 按机器安装（UAC 提权到 Program Files；原 `currentUser` 包在本机因安装器低完整性令牌写入 `%LOCALAPPDATA%` 被拒，已修复并重建）、简体中文、内嵌 WebView2 Bootstrapper；窗口默认 1360×860、最小 880×560、居中；
 - [x] 安装包不包含 FastAPI/数据库/模型；未启用自动更新；预留 Windows 代码签名配置；
@@ -186,12 +186,13 @@ npm run build
 
 | 产物 | 大小 | SHA-256 |
 | --- | --- | --- |
-| `VistaVoice-1.0.0-debug.apk` | 20.97 MB | `E8F745730FE5986DBB09B11D7681600997D73414DD79F38DBB2AC8A9EC641260` |
-| `VistaVoice-1.0.0-release.apk` | 17.08 MB | `821B89746FE17E6F9BE32AACA0FE8AB7E7A901C27F8BB0E8C24C0EE79287D98C` |
-| `VistaVoice-Admin-1.0.0-release-x64-setup.exe` | 19.39 MB | `5979B053D43F7D812BB133DE0A70CB6ECC0AD73FDC3FD08800848662F2E573A0` |
+| `VistaVoice-1.0.0-debug.apk` | 28.65 MB | `CBBA7736061DD0F09F36A28B325D87A31F6E9011B95A4EA3C943820926EE70A3` |
+| `VistaVoice-1.0.0-release.apk` | 24.33 MB | `E5E5688BE5A3BA8E40A9B3FF6FFF5DFE4935DF9482E19CA7449338CE84C696E7` |
+| `VistaVoice-Admin-1.0.0-release-x64-setup.exe` | 25.19 MB | `38D7343723861B1C934EAEC565C6F6AEBA154C5308412788BE876D4C61B41262` |
 
-> 说明：上表为 2026-12-31 晚包含“首开景区+导游配置页、启动页 logo 修复、清缓存重载、我的导游入口移至我的”
-> 的最终产物；APK 资源核对含新引导页文案与 splash_logo 资源（release 资源名被优化混淆，但仍打包）。
+> 说明：上表为 2026-12-31 晚合并 PR15（桌面画廊/管理端浅色/山水小娟 Live2D）并把启动规则改为
+> “未登录每次打开都进入景区/导游选择页、已登录直接进入景区”后的最终产物；APK 资源核对含新引导页文案、
+> splash_logo 与 xiaojuan 模型资源。合并与规则调整记录见 [android-device-test-report.md](./android-device-test-report.md) 第 13 节。
 > 正式签名密钥 `apps/mobile/android/keystore/` 与 `keystore.properties` 仅在本机，已 gitignore，请负责人备份。
 
 ## 9. 本轮未验证 / 环境限制（上线前必须补齐）

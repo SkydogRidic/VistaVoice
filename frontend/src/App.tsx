@@ -15,7 +15,8 @@ import { VisitorSetup } from './visitor/VisitorSetup';
 import { EntryPage } from './EntryPage';
 import { ServerSettingsPage } from './components/ServerSettings';
 import { isCapacitorNative } from './api/http';
-import { hasCompletedSetup } from './visitor/onboarding';
+import { useVisitorAuth } from './auth/VisitorAuthContext';
+import { nativeStartRoute } from './visitor/onboarding';
 
 const XiaojuanPreview = lazy(() => import('./visitor/XiaojuanPreview'));
 const Dashboard = lazy(() => import('./admin/Dashboard').then(m => ({ default: m.Dashboard })));
@@ -43,12 +44,20 @@ function NotFound() {
 }
 
 /**
- * Android 游客壳：首次启动（未完成配置）先进入景区 + 导游配置页；
- * 完成后直接进入上次选择的景区。浏览器入口页仍保留管理端/服务器设置入口。
+ * Android 游客壳：只要未登录，每次启动都进入景区 + 导游选择配置页；
+ * 已登录则直接进入上次选择的景区，不再要求配置。浏览器入口页仍保留管理端/服务器设置入口。
  */
 function RootEntry() {
+  const { user, ready } = useVisitorAuth();
   if (!isCapacitorNative()) return <EntryPage />;
-  return <Navigate to={hasCompletedSetup() ? '/visitor/welcome' : '/visitor/setup'} replace />;
+  if (!ready) {
+    return (
+      <div role="status" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}>
+        <span className="spinner" />
+      </div>
+    );
+  }
+  return <Navigate to={nativeStartRoute(Boolean(user))} replace />;
 }
 
 export function App() {

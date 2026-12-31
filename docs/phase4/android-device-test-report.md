@@ -159,7 +159,7 @@
   「完成配置，进入<景区>」。配置页隐藏底部导航，未完成前原生 APP 不能绕过进入主界面。
 - 新增 `frontend/src/visitor/onboarding.ts`：`vv.visitor.onboarded` 与 `vv.scene.selected` 持久化；
   `App.tsx` 的 `RootEntry` 与 `VisitorShell` 对原生壳做首开守卫；完成配置后写入并跳到 `/visitor/welcome`。
-  之后启动（以及从「我的」切换景区）都进入/沿用上次选择的景区，不再要求配置。
+  当时实现为“完成配置后下次启动直接进入所选景区”；**随后按用户新要求改为“未登录每次启动都进入配置页”**，见第 13 节。
 - 真机复验（新 APK + `pm clear`，通过 `adb reverse` 连接干净演示副本）：
   1) 首次配置服务器 `http://127.0.0.1:8765` 后进入 `/visitor/setup`（非灵山首页），底部导航隐藏；
      页面文案/控件见截图 [e2e-android-first-run-setup.png](./e2e-android-first-run-setup.png)；
@@ -195,3 +195,35 @@
 - 前端新增 `onboarding.test.ts` 4 项；`npm test` 现为 **8 个文件 44 项全部通过**，`typecheck` 通过。
   debug/release APK 与 Windows 安装包已用包含以上修复的前端重新构建（新哈希见
   [acceptance.md](./acceptance.md) 第 8 节与 [packaging.md](./packaging.md)）。
+
+## 13. 2026-12-31 晚：合并 PR15、未登录每次启动进配置页
+
+### 13.1 合并 PR15（`feat/desktop-guide-admin-light`）
+
+- PR15 来自 fork，基线为 `c8a919b`（早于第二至第四阶段），相对 `main` 冲突文件 6 个：
+  `DigitalHumanStage.tsx`、`live2d.ts`、`Chat.tsx`、`RoutePlan.tsx`、`VisitorContext.tsx`、`VisitorShell.tsx`。
+- 冲突取舍（以 PR15 方案为主、保留第四阶段能力）：
+  - 保留 PR15 桌面景区画廊 `/`（`Portal.tsx` + `portal.css`）、`/scene/:sceneId`、`/xiaojuan` 预览、
+    管理端浅色主题（`styles.css` 与 8 个 admin 页面）、山水小娟 Live2D 资产与 `xiaojuan.ts` 绑定、
+    `GuidePicker` 桌面讲解员选择、`speakLocal/speakScene` 本机/景区原声试听；
+  - 保留第四阶段的服务器导游配置（账号/景区声线/性格）、`/voice/answer` 回答语音、离线缓存、
+    未登录/弱网守卫、聊天历史与首开配置页；
+  - 将 PR15 新加的 `frontend/src/visitor/guide.ts` 重命名为 `portalGuide.ts`，其 context 字段命名为
+    `portalGuide`（`Guide` 类型），避开 Windows 大小写不敏感下与现有 `Guide.tsx`（我的导游页）的 TS1149 冲突；
+    DigitalHumanStage 的 `guide?: Guide` 仍接收 `portalGuide`。
+- 合并后验证：`npm run typecheck` 通过；`npm test` 8 文件 44 项通过（合并后新增一项启动规则测试后为 45 项）；
+  `node test/portal-guide-check.mjs` 通过（桌面画廊、讲解员选择/试听/取消、景区切换、对话与路线讲解）；
+  `npm run build` 通过。
+
+### 13.2 新规则：只要未登录，每次打开 APP 都进入景区/导游选择页
+
+- `App.tsx` 的 `RootEntry` 改为读取 `VisitorAuthContext`：未登录 → `/visitor/setup`，已登录 →
+  `/visitor/welcome`；即使本机曾完成配置（`vv.visitor.onboarded=1`）且选了景区，未登录再次启动仍进入配置页。
+- `VisitorShell` 的守卫仅在“未登录且未完成本次配置”时拦截；已登录用户不再因 `onboarded` 被送去配置页。
+- 配置页新增「已有账号？登录后下次打开可直接进入景区」→「登录 / 注册」按钮（`VisitorAuthDialog`）；
+  登录/注册成功后直接进入 `/visitor/welcome`，之后启动直接进入景区。
+- 验证：新增 `frontend/test/native-start-check.mjs`（Playwright 注入 `Capacitor.isNativePlatform=true`
+  模拟原生壳）：未登录即使 `onboarded=1` 仍进入 `/visitor/setup`；已登录进入 `/visitor/welcome`；
+  配置页隐藏底部导航且显示登录入口。`onboarding.test.ts` 新增启动路由断言，`npm test` **8 文件 45 项通过**。
+- 说明：本轮修改时 HONOR 70 已从 ADB 断开（`adb devices` 为空），因此上述新规则通过浏览器模拟原生壳验证，
+  未在真机重新截图；新的 debug/release APK 已重新构建（含 PR15 山水小娟等资源，体积增大）。
