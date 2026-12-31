@@ -3,7 +3,8 @@
 > 对照 [feature-roadmap.md](../feature-roadmap.md) 第四阶段（第 22–27 项）。
 > 本轮验证环境：Windows 11 + Python 3.12.14（`.venv`）+ Node 24.14.1 / npm + JDK 25（Microsoft OpenJDK）
 > + Android SDK platform 37/build-tools 37.0.0 + Rust 1.101（cargo）+ WSL Ubuntu Docker 29.1.3 / Compose 2.40.3。
-> 验证日期：2026-12-30。**本轮没有连接 Android 真机、没有真实 Windows 桌面会话**，详见第 9 节。
+> 验证日期：2026-12-30 自动化/打包/部署；**2026-12-31 追加 HONOR 70 真机联调与真实 Windows 桌面安装确认**，
+> 详见 [android-device-test-report.md](./android-device-test-report.md) 与第 9 节。
 
 ## 0. 自动化回归
 
@@ -45,7 +46,9 @@ npm run build
 - [x] 客户端不调用本地 LLM/ASR/TTS、不缓存 AI/语音/写操作；未引入 Service Worker。
 - 实现说明：[offline.md](./offline.md)。
 - 自动化：`offline.test.ts` 10 项；浏览器冒烟 `phase4-ui-check.mjs`（见第 7 节）。
-- 未验证：Android 真机断网重开 APP（见 [e2e-checklist.md](./e2e-checklist.md) E 节）。
+- 2026-12-31 真机补充：通过只影响 WebView 的后端 URL 拦截、`offline/online` 事件和停止本机后端验证了离线横幅、
+  缓存景点图鉴、背景 blob、AI 对话“需要联网”提示与恢复连接（不改手机系统网络）；真机断网重开 APP 仍未执行。
+  记录见 [android-device-test-report.md](./android-device-test-report.md) 第 8 节。
 
 ## 2. 管理端回归与桌面适配（第 23 项）
 
@@ -55,9 +58,13 @@ npm run build
       6 个主页面均无页面级横向溢出（`documentElement.scrollWidth - innerWidth` 最大值 **0**），侧栏与顶栏可见；
 - [x] 服务器不可达时显示可读横幅、保留登录会话、不跳回登录页；「重试连接」成功后页面重新加载并恢复数据；
 - [x] 服务器地址切换入口保留（入口页/登录页/管理端侧栏）；
-- [x] 无头/无桌面环境下 Tauri exe 启动尝试记录：WebView2 初始化返回 `os error 5（拒绝访问）`，
-      无法在本会话完成桌面窗口交互（与第一阶段“无头会话未完成桌面交互冒烟”一致）；已在 Edge（同 WebView2 内核）
-      等价视口完成布局与弱网验证。
+- [x] 用户于 2026-12-31 在真实 Windows 桌面确认：`perMachine` 安装包（UAC 提权）安装/启动成功，
+      首次配置服务器、`admin/admin` 登录、运营总览/景区与素材/资料导入/系统管理可用，侧栏「服务器设置」
+      切换到 `http://127.0.0.1:8765` 再切回局域网地址成功。
+- [x] 无桌面会话中的 Tauri exe 启动记录：WebView2 初始化返回 `os error 5（拒绝访问）`；因此布局由 Edge 同内核
+      等价视口验证，交互由用户在桌面确认。
+- 修复记录：第一版 `currentUser` 安装器在真实桌面报“无法打开要写入的文件 `…\AppData\Local\VistaVoice Admin\vistavoice-admin.exe`”
+  （手工向同路径复制 exe 成功，属 NSIS 低完整性令牌问题）；改为 `installMode: perMachine` 后由用户确认安装/运行成功。
 - 实现说明与截图：[desktop.md](./desktop.md)。
 
 ## 3. Android 打包与适配（第 24 项）
@@ -71,17 +78,23 @@ npm run build
 - [x] release APK 用本地自签密钥签名，`apksigner verify --print-certs` 通过（V2 Signer，`CN=VistaVoice`）；
 - [x] `apps/mobile/scripts/build-android.ps1` 可重复产出并复制到 `release/`；密钥生成脚本与 `.gitignore` 完成；
 - [x] 产物：`release/VistaVoice-1.0.0-debug.apk`（21.00 MB，最终源码重建）、`release/VistaVoice-1.0.0-release.apk`（17.08 MB）。
-- 未验证：Android 真机安装、首次服务器配置、Live2D/录音/播放/安全区/断网/重启保持（[e2e-checklist.md](./e2e-checklist.md) G 节）。
+- 2026-12-31 已真机实测：安装 debug APK 并清数据后的首次配置/局域网连接、匿名试聊 3 条与第 4 条登录引导、
+  注册登录、我的导游（Hiyori + 活泼小伙伴 + X-Juan）保存、Live2D 渲染、豆包/F5 试听与回答语音、
+  LLM 问答/引用、强制停止重开后的登录与历史恢复、景区切换、路线/定位、ASR 录音上传与编辑发送、
+  管理端主题/背景生效、导入发布后检索、账号禁用/启用/重置密码、离线弱网模拟；
+  详见 [android-device-test-report.md](./android-device-test-report.md)。仍未验证：release 包真实 HTTPS 联网、
+  飞行模式/真实系统断网重开、低端机降级、安全区/屏幕比例矩阵、目标句 ASR 准确率。
 - 说明：[packaging.md](./packaging.md)。
 
 ## 4. Windows 管理端安装包（第 25 项）
 
 - [x] Tauri 2 NSIS 安装包构建成功：`release/VistaVoice-Admin-1.0.0-release-x64-setup.exe`（19.39 MB）；
 - [x] 版本 1.0.0（`tauri.conf.json`、`Cargo.toml`、`Cargo.lock` 同步）；
-- [x] NSIS 当前用户安装、简体中文、内嵌 WebView2 Bootstrapper；窗口默认 1360×860、最小 880×560、居中；
+- [x] NSIS `perMachine` 按机器安装（UAC 提权到 Program Files；原 `currentUser` 包在本机因安装器低完整性令牌写入 `%LOCALAPPDATA%` 被拒，已修复并重建）、简体中文、内嵌 WebView2 Bootstrapper；窗口默认 1360×860、最小 880×560、居中；
 - [x] 安装包不包含 FastAPI/数据库/模型；未启用自动更新；预留 Windows 代码签名配置；
 - [x] 安装/首次连接/切换服务器说明：[packaging.md](./packaging.md) 第 2 节、[desktop.md](./desktop.md) 第 4 节。
-- 未验证：真实 Windows 桌面安装/卸载/登录/操作与系统 DPI 实际观感（[e2e-checklist.md](./e2e-checklist.md) H 节）。
+- 2026-12-31 已由用户在真实 Windows 桌面确认安装/启动、首次连接服务器、管理员登录、主要页面与服务器地址切换；
+  卸载流程与系统 DPI 实际观感仍未单独复验。
 
 ## 5. 部署（第 26 项）
 
@@ -174,7 +187,7 @@ npm run build
 | --- | --- | --- |
 | `VistaVoice-1.0.0-debug.apk` | 21.00 MB | `0B66438D4F80878EC080A75903C2D889E7B055013E4ADF316A46DA231762C29E` |
 | `VistaVoice-1.0.0-release.apk` | 17.08 MB | `35CEAFF677D43431767A6C01B85A460539ED728DB1C9D182612BC355BF8AA78A` |
-| `VistaVoice-Admin-1.0.0-release-x64-setup.exe` | 19.39 MB | `4F43A3E6D2E268F970A313D11AEAB2A9158BFE7AF8B7BCC79B4CCCD3E402F42D` |
+| `VistaVoice-Admin-1.0.0-release-x64-setup.exe` | 19.39 MB | `91BD3607E1BD2EB5B3DBAA3503271696C4EC80961A6CE048291748E4BA031864` |
 
 > 说明：debug APK 在 `offline.ts` 媒体缓存通知修复（22:14）之后已用最终源码重新构建（22:48），
 > 上表哈希为最终产物；release APK 的 `cap sync` 发生在 22:14（最终前端源码之后），包含同一份应用代码。
@@ -182,16 +195,23 @@ npm run build
 
 ## 9. 本轮未验证 / 环境限制（上线前必须补齐）
 
-1. **Android 真机**：`adb devices` 为空，无可用设备/模拟器；未做安装 APK、首次配置服务器、Live2D、录音/播放/口型、
-   断网重开、登录态持久化与飞行模式复验。已用 aapt2/apksigner 验证包元数据、权限、网络策略与签名。
-   另：`apps/mobile/android` 的 `build-android.ps1` 在 Windows 上实测通过；CI 的 Ubuntu Android 打包未在本地运行。
-2. **Windows 真实桌面**：本轮会话中启动 release exe 失败于 `Failed to setup app: 拒绝访问 (os error 5)`
-   （WebView2 初始化/桌面会话权限，非代码语法错误）；因此未做安装/卸载/登录/DPI 实机观感。已用 Edge 同内核等价视口完成布局与弱网验证。
+1. **Android 真机剩余项**：2026-12-31 已在 HONOR 70 上实测安装、首次配置、匿名额度、注册登录、我的导游/Live2D、
+   豆包与 F5 真实语音、文本问答、重启恢复、路线/定位、管理端修改生效、导入发布后检索、账号禁用/重置、
+   ASR 录音上传与编辑、WebView/服务器层离线模拟（见 [android-device-test-report.md](./android-device-test-report.md)）。
+   仍未验证：release 包真实 HTTPS 联网、飞行模式/系统真实断网与断网重开 APP（按用户要求未改动手机网络与热点）、
+   低端机降级、安全区/屏幕比例矩阵、目标语音句的 ASR 识别准确率（环境噪声干扰）。
+   `build-android.ps1` 在 Windows 实测通过；CI 的 Ubuntu Android 打包已通过（run `52776655265`）。
+2. **Windows 真实桌面剩余项**：用户已确认 `perMachine` 安装包（UAC 提权）安装/启动、首次配置服务器、管理员登录、
+   主要页面与服务器地址切换成功；仍建议补做卸载流程与真实系统 150% 缩放的窗口观感检查。
+   本代理会话中直接启动 Tauri exe 仍受 WebView2 `os error 5（拒绝访问）` 限制，无法自动化桌面交互。
 3. **HTTPS 真实域名**：本机无公网域名，未验证 Let's Encrypt 签发/Caddy 生效；Compose 配置与 HTTP 冒烟已验证，
    `--profile https` 配置已静态校验。
-4. **真实语音**：未用真实豆包凭证/F5 worker 复验合成，未放入真实 faster-whisper large-v3 模型验证识别（生产卷说明已给出）。
-5. **远端 CI**：工作流为新增，未在 GitHub 上触发；本机已执行与之等价的测试/构建/打包。
-6. **备份/恢复脚本**：未在真实生产卷上执行恢复；建议上线前在测试环境跑一次 `backup.sh` → `restore.sh`。
+4. **真实语音**：已在真机复验真实豆包与 F5 合成（试听 + 回答语音均返回 200，页面进入“讲解中”播放态且 Live2D 正常渲染；口型形变未做逐帧量化）；
+   真实 faster-whisper 已对手机录音返回可读中文（环境讲话），但目标测试句识别准确率与合成音质的主观听感未量化评价；
+   生产 Compose 卷中未放入 faster-whisper 模型，真实模型推理仅在本地 Windows 后端验证。
+5. **远端 CI**：已验证通过（PR #13，run `52775991850`/`52776655265` 五个 job 全 success）；合并后仍需观察后续提交。
+6. **备份/恢复脚本**：已在 Compose 测试栈实际演练 `backup.sh → restore.sh`（数据回滚与媒体/健康检查通过）；
+   尚未在生产真实数据上演练，上线前建议在隔离环境再跑一次。
 7. **签名**：Windows 安装包无正式代码签名（SmartScreen 可能提示）；Android 使用本机自签证书，正式发布应替换并离线备份密钥。
 
 ## 10. 复跑步骤

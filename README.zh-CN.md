@@ -328,7 +328,7 @@ SQLite 老库启动时自动补列建表。
   离线横幅与「需要联网」守卫、网络恢复自动刷新、「我的」页缓存管理；不缓存 AI/语音、不做本地模型。
 - [desktop.md](./docs/phase4/desktop.md)：管理端 100%–150% DPI 与 880×560 最小窗口布局、服务器不可达横幅与会话保留。
 - [packaging.md](./docs/phase4/packaging.md)：Android 品牌图标/启动页、debug（允许局域网 HTTP）/release（要求 HTTPS、正式签名）
-  APK、Windows NSIS 安装包（当前用户安装、内嵌 WebView2 Bootstrapper）构建与安装说明。
+  APK、Windows NSIS 安装包（按机器安装，需 UAC 提权；内嵌 WebView2 Bootstrapper）构建与安装说明。
 - [deployment.md](./docs/phase4/deployment.md)：本机/局域网一键启动 `deploy\dev\start-lan.ps1`；生产
   `deploy/prod/docker-compose.yml`（PostgreSQL → migrate → api + 独立导入 worker → nginx 同源 web，
   可选 Caddy HTTPS）、环境变量、备份恢复与从本机迁移到云服务器。
