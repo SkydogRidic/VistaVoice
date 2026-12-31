@@ -69,14 +69,14 @@ powershell -ExecutionPolicy Bypass -File apps\mobile\scripts\build-android.ps1 -
 
 | 产物 | 大小 | 说明 |
 | --- | --- | --- |
-| `release/VistaVoice-1.0.0-debug.apk` | 21.00 MB | minSdk 26 / targetSdk 37 / versionName 1.0.0；明文 HTTP 允许（最终源码重建） |
+| `release/VistaVoice-1.0.0-debug.apk` | 20.97 MB | minSdk 26 / targetSdk 37 / versionName 1.0.0；明文 HTTP 允许（含 2026-12-31 首开引导/启动页修复） |
 | `release/VistaVoice-1.0.0-release.apk` | 17.08 MB | R8 压缩、正式签名（V2 Signer，本地自签证书 `CN=VistaVoice`）；明文 HTTP 禁止 |
 
 SHA-256（本机当前产物，二进制不提交仓库）：
 
 ```text
-0B66438D4F80878EC080A75903C2D889E7B055013E4ADF316A46DA231762C29E  VistaVoice-1.0.0-debug.apk
-35CEAFF677D43431767A6C01B85A460539ED728DB1C9D182612BC355BF8AA78A  VistaVoice-1.0.0-release.apk
+E8F745730FE5986DBB09B11D7681600997D73414DD79F38DBB2AC8A9EC641260  VistaVoice-1.0.0-debug.apk
+821B89746FE17E6F9BE32AACA0FE8AB7E7A901C27F8BB0E8C24C0EE79287D98C  VistaVoice-1.0.0-release.apk
 ```
 
 APK 元数据核对（`aapt2 dump badging`）：
@@ -146,7 +146,7 @@ powershell -ExecutionPolicy Bypass -File apps\desktop\scripts\build-desktop.ps1
 | `release/VistaVoice-Admin-1.0.0-release-x64-setup.exe` | 约 19.4 MB | NSIS 按机器安装包（UAC 提权），内嵌 WebView2 Bootstrapper |
 
 ```text
-91BD3607E1BD2EB5B3DBAA3503271696C4EC80961A6CE048291748E4BA031864  VistaVoice-Admin-1.0.0-release-x64-setup.exe
+5979B053D43F7D812BB133DE0A70CB6ECC0AD73FDC3FD08800848662F2E573A0  VistaVoice-Admin-1.0.0-release-x64-setup.exe
 ```
 
 构建日志确认 `Finished 1 bundle at: .../VistaVoice Admin_1.0.0_x64-setup.exe`。

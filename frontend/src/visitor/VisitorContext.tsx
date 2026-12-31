@@ -12,7 +12,8 @@ export interface VisitorContextValue {
   guide: GuideConfig | null;
   guideOptions: GuideOptions | null;
   guideBusy: boolean;
-  applyGuide: (combo: GuideComboInput) => Promise<void>;
+  /** 保存当前景区的导游搭配；成功返回 true（首次配置页据此决定是否进入景区）。 */
+  applyGuide: (combo: GuideComboInput) => Promise<boolean>;
   reloadGuide: () => void;
 }
 
