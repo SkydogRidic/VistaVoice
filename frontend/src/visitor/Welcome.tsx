@@ -27,7 +27,6 @@ export function Welcome() {
           </p>
           <div className="welcome-actions">
             <button className="btn btn-primary" onClick={() => navigate('/visitor/chat')}><Icon name="chat"/>开始对话</button>
-            <button className="btn btn-ghost" onClick={() => navigate('/visitor/guide')}><Icon name="user"/>我的导游</button>
             <button className="btn btn-ghost" onClick={() => navigate('/visitor/route')}><Icon name="route"/>规划路线</button>
           </div>
         </div>

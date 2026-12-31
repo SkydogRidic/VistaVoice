@@ -143,6 +143,16 @@ def main() -> int:
         target.mkdir(parents=True, exist_ok=True)
         splash_image(width, height).save(target / "splash.png")
 
+    # Android 12+ SplashScreen API 的图标：必须是带绿色底的完整 logo。
+    # 若直接使用透明的 ic_launcher_foreground，米白色 V 会落在米白启动页底色上而看不见。
+    logo_canvas = 512
+    logo = Image.new("RGBA", (logo_canvas, logo_canvas), (0, 0, 0, 0))
+    mark = full_icon(360, round_shape=False)
+    logo.alpha_composite(mark, ((logo_canvas - 360) // 2, (logo_canvas - 360) // 2))
+    nodpi = RES / "drawable-nodpi"
+    nodpi.mkdir(parents=True, exist_ok=True)
+    logo.save(nodpi / "splash_logo.png")
+
     print(f"图标与启动页已生成到 {RES}")
     return 0
 
