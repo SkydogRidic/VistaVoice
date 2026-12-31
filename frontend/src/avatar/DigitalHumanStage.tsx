@@ -1,3 +1,4 @@
+import { XIAOJUAN } from './xiaojuan';
 import { useEffect, useRef } from 'react';
 import { createDigitalHuman, digitalHumanKindLabel, resolveDigitalHumanKind } from './registry';
 import { speakLocal, speakScene, type Guide } from '../visitor/guide';
@@ -54,8 +55,9 @@ export function DigitalHumanStage({
   className,
   showState = true,
   guide,
-  kind = guide?.kind,
+  kind = guide?.kind === 'xiaojuan' ? 'live2d' : guide?.kind,
 }: DigitalHumanStageProps) {
+  const isXiaojuan = guide?.kind === 'xiaojuan';
   const hostRef = useRef<HTMLDivElement | null>(null);
   const adapterRef = useRef<DigitalHumanAdapter | null>(null);
   const lastSpeakRef = useRef(0);
@@ -64,7 +66,7 @@ export function DigitalHumanStage({
   useEffect(() => {
     if (!scene || !hostRef.current) return;
     const preset = resolveAvatarPreset(scene.appearance);
-    const adapter = createDigitalHuman(kind, { speed: 1, modelUrl: preset.modelUrl });
+    const adapter = createDigitalHuman(kind, { speed: 1, modelUrl: isXiaojuan ? XIAOJUAN : preset.modelUrl });
     adapterRef.current = adapter;
     let disposed = false;
     adapter
@@ -84,7 +86,7 @@ export function DigitalHumanStage({
       adapterRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind]);
+  }, [scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind, isXiaojuan]);
 
   useEffect(() => {
     adapterRef.current?.setState(state);
@@ -96,7 +98,7 @@ export function DigitalHumanStage({
 
   useEffect(() => {
     adapterRef.current?.setVolume?.(volume);
-  }, [volume, scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind]);
+  }, [volume, scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind, isXiaojuan]);
 
   useEffect(() => {
     if (!speakRequest) {
@@ -149,7 +151,7 @@ export function DigitalHumanStage({
   const activeKind = resolveDigitalHumanKind(kind);
   const preset = resolveAvatarPreset(scene?.appearance);
   const badgeText =
-    badge ?? (activeKind === 'placeholder'
+    badge ?? (isXiaojuan ? 'Live2D · 山水小娟' : activeKind === 'placeholder'
       ? '数字人接入预留位 · placeholder'
       : activeKind === 'live2d' ? `Live2D · ${preset.title}` : `渲染器 · ${digitalHumanKindLabel(activeKind)}`);
 

@@ -1,0 +1,27 @@
+.xj-preview {
+  position: relative; isolation: isolate; height: 100dvh; min-height: 600px; overflow: hidden;
+  background: linear-gradient(90deg, #fffcf4fc, #fffaf2df 28%, #fffaf242 70%), url('/art/ling.webp') center / cover;
+  color: #153f37;
+}
+.xj-preview header {
+  height: 78px; display: flex; justify-content: space-between; padding: 0 5vw; align-items: center;
+  border-bottom: 1px solid #183d351c; background: #fffdf4c9;
+}
+.xj-preview header a, .xj-preview .xj-listen { display: inline-flex; align-items: center; gap: 12px; }
+.xj-preview .mountain-mark { width: 38px; }
+.xj-preview section { position: absolute; left: 8vw; width: 38vw; top: calc(50% + 39px); transform: translateY(-50%); }
+.xj-preview small { font: 600 13px Georgia, serif; letter-spacing: .21em; color: #775323; }
+.xj-preview h1 { display: flex; align-items: center; gap: 16px; margin: 18px 0 6px; font: bold clamp(64px,6vw,100px)/1.2 var(--song); letter-spacing: .07em; }
+.xj-preview h2 { font: bold clamp(26px,2.6vw,42px)/1.3 var(--song); letter-spacing: .2em; }
+.xj-preview p { max-width: 24em; margin: 18px 0 28px; font-size: clamp(16px,1.22vw,20px); line-height: 2; }
+.xj-preview [role="group"] { display: inline-flex; gap: 4px; padding: 4px; border-radius: 30px; background: #fffcf6ec; border: 1px solid #bdd0c9; }
+.xj-preview button { color: inherit; font-size: 14px; padding: 9px clamp(9px,1.2vw,22px); border-radius: 28px; background: transparent; border: none; white-space: nowrap; }
+.xj-preview button:enabled:hover { background: #dcece6; }
+.xj-preview button:disabled { cursor: wait; opacity: .55; }
+.xj-preview button[aria-pressed="true"], .xj-preview .xj-listen { background: #19594b; color: #fff; }
+.xj-preview .xj-listen { display: flex; font-weight: 600; padding: 15px 28px; margin-top: 18px; font-size: 16px; }
+.xj-preview .xj-listen:enabled:hover, .xj-preview button[aria-pressed="true"]:enabled:hover { background: #0e493f; }
+.xj-model { position: absolute; bottom: 0; right: 0; height: calc(100% - 82px); width: 58%; }
+.xj-preview[data-framing="portrait"] .xj-model { width: 60%; }
+.xj-model [data-tone]:not([data-tone="warn"]) { display: none; }
+.xj-preview [role="alert"] { color: #912c1e; font-size: 14px; margin-top: 8px; }

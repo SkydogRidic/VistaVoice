@@ -22,7 +22,7 @@ export function GuidePicker({ scene, value, onClose, onApply }: Props) {
   const [request, setRequest] = useState<SpeakRequest | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState(false);
-  const name = scene.avatar?.name || '小娟';
+  const name = draft.kind === 'xiaojuan' ? '小娟' : scene.avatar?.name || '小娟';
   const sample = `你好，我是${name}，欢迎来到${scene.name}！`;
   const options = [
     { id: '', label: '景区原声', note: user ? '景区配置' : '登录后试听' },

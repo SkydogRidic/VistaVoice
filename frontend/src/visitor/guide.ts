@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { visitorFetch } from '../api/http';
 
 export const looks = [
+  { id: 'xiaojuan', name: '山水小娟', detail: 'Live2D' },
   { id: 'live2d', name: '景区形象', detail: 'Live2D' },
   { id: 'placeholder', name: '国风卡通', detail: '青衫 · 插画' },
 ] as const;
