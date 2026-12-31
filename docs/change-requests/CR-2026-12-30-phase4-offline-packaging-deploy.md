@@ -48,7 +48,7 @@
 | [frontend/src/styles.css](../../frontend/src/styles.css) | 修改 | 1120/940 宽与 700 高断点；侧栏收窄、间距收紧、最小 880×560 可用；管理端弱网横幅样式 |
 | [frontend/src/admin/AdminLayout.tsx](../../frontend/src/admin/AdminLayout.tsx) | 修改 | 服务器不可达横幅（保留会话）+ 重试连接并重新加载 |
 | [frontend/src/auth/AuthContext.tsx](../../frontend/src/auth/AuthContext.tsx) | 修改 | `/admin/me` 网络不可达时保留会话，仅令牌被拒绝时退出 |
-| [apps/desktop/src-tauri/tauri.conf.json](../../apps/desktop/src-tauri/tauri.conf.json)、[Cargo.toml](../../apps/desktop/src-tauri/Cargo.toml) | 修改 | 版本 1.0.0、最小窗口 880×560、居中、NSIS currentUser/简体中文/内嵌 WebView2 Bootstrapper、发布者/版权信息 |
+| [apps/desktop/src-tauri/tauri.conf.json](../../apps/desktop/src-tauri/tauri.conf.json)、[Cargo.toml](../../apps/desktop/src-tauri/Cargo.toml) | 修改 | 版本 1.0.0、最小窗口 880×560、居中、NSIS perMachine（UAC 提权）/简体中文/内嵌 WebView2 Bootstrapper、发布者/版权信息 |
 | [apps/desktop/scripts/build-desktop.ps1](../../apps/desktop/scripts/build-desktop.ps1)、[package.json](../../apps/desktop/package.json) | 新增/修改 | 一键 NSIS 构建、处理系统 TEMP 不可写、cargo 定位、复制到 `release/` |
 
 ### 2.3 Android 打包（第 24 项）
@@ -118,16 +118,18 @@
 | 浏览器冒烟（离线+桌面） | `node test/phase4-ui-check.mjs` 通过：断网后横幅/缓存首页/景点详情/背景 blob/对话守卫/恢复；管理端 4 视口×6 页无横向溢出；API 拦截时横幅保留会话并恢复；详见 [acceptance.md](../phase4/acceptance.md) |
 | Android debug APK | 构建成功（最终源码重建），21.00 MB；`aapt2`：`com.vistavoice.guide` / versionName 1.0.0 / versionCode 1 / targetSdk 37；权限仅 INTERNET/RECORD_AUDIO/MODIFY_AUDIO_SETTINGS（+AndroidX 内部）；debug `cleartextTrafficPermitted=true` |
 | Android release APK | 构建成功并签名（V2，本地自签 `CN=VistaVoice`），17.08 MB；`aapt2` 确认最终资源 `cleartextTrafficPermitted=false`；`apksigner verify` 通过 |
-| Windows 安装包 | Tauri 2 NSIS 构建成功：`VistaVoice-Admin-1.0.0-release-x64-setup.exe`（19.39 MB）；详见 [acceptance.md](../phase4/acceptance.md) |
+| Windows 安装包 | Tauri 2 NSIS 构建成功：`VistaVoice-Admin-1.0.0-release-x64-setup.exe`（19.39 MB）；首版 `currentUser` 在真实桌面报“无法打开要写入的文件 …\AppData\Local\VistaVoice Admin\vistavoice-admin.exe”（手工复制同路径成功，属 NSIS 低完整性令牌问题），改为 `perMachine`（UAC 提权）重建后由用户确认安装/运行成功 |
 | 生产 Docker | `docker compose config`（含 `--profile https`）通过；`build`/`up` 成功，`db healthy → migrate(0001→0003) → api healthy + worker → web`；经 web 健康检查 0.5.0/PostgreSQL、管理员登录、建景区、上传背景并访问 `/media`、公开目录、SSE（meta/search/delta）；Edge 直连 Docker web 完成管理端登录与游客首页背景加载；`backup.sh → restore.sh` 测试栈演练通过。详见 [acceptance.md](../phase4/acceptance.md) 5.2 |
 | GitHub Actions CI | PR #13 run `52775991850`（commit `4481a69`）五个 job 全部 success：backend、frontend、android（debug APK artifact）、desktop（NSIS artifact）、docker（config + build api/web） |
-| 未在本轮验证 | Android 真机安装与全流程/断网/语音；真实 Windows 桌面运行安装包（本会话 WebView2 窗口创建被系统拒绝访问，`Failed to setup app: os error 5`）；真实域名 Let's Encrypt 证书；真实豆包/F5 凭证与 faster-whisper 模型推理 |
+| 2026-12-31 真机联调（HONOR 70 / Android 14） | 首次局域网配置（192.168.68.150:8765）、匿名 3 条试聊与第 4 条登录弹窗、注册 `honor70e2e`、我的导游 Hiyori + 活泼小伙伴 + X-Juan 保存、Live2D、豆包试听与回答语音、真实 LLM 问答/引用、强制停止重开恢复登录与历史、切拈花湾用 F5 回答语音、路线生成/播放/最近路线恢复、手动/按路线定位、管理端改主题 `#336699`/背景后手机生效与背景 blob 缓存、真实 LLM 导入 3 条草稿发布后手机问答命中“星海亭 36 米”、账号禁用/启用/重置密码与手机登录、WebView/服务器层离线模拟、录音上传 ASR → 编辑 → 发送。详见 [android-device-test-report.md](../phase4/android-device-test-report.md) |
+| 2026-12-31 Windows 桌面人工确认 | 用户确认 perMachine 安装包安装/启动、首次配置服务器、admin 登录、运营总览/景区与素材/资料导入/系统管理页面、服务器地址切换（192.168.68.150 ↔ 127.0.0.1）均成功 |
+| 未在本轮验证 | Android release 包真实 HTTPS 联网（无公网域名）、手机系统真实飞行模式/断网重开（按用户要求未改手机网络/热点）、低端机降级/屏幕比例矩阵、目标语音句 ASR 准确率；Windows 卸载流程、WebView2 缺失自动安装与真实 150% 缩放的窗口观感；生产 Compose 卷放 faster-whisper 模型的真实 ASR |
 
 ## 5. 已知风险与缓解
 
 | 风险 | 缓解 |
 | --- | --- |
-| 无真机/真实桌面导致最终验收未闭环 | 安装包与脚本已产出并做元数据/签名/浏览器等价视口核对；[e2e-checklist.md](../phase4/e2e-checklist.md) K 节列出上线前必须补做的 6 项 |
+| 剩余验收缺口（release HTTPS、系统真实断网、低端机、ASR 准确率、卸载/DPI 等） | 2026-12-31 已补完 HONOR 70 真机主路径与 Windows 桌面安装确认，记录见 [android-device-test-report.md](../phase4/android-device-test-report.md)；[e2e-checklist.md](../phase4/e2e-checklist.md) K 节保留未覆盖项清单 |
 | Android release 包在仅有 HTTP 服务器的环境不可用 | 文档明确 debug=局域网 HTTP、release=HTTPS；生产 Compose 提供 Caddy HTTPS；Android 设备需信任证书 |
 | 离线缓存可能过期/占用配额 | 条目带 `savedAt`、最多 120 条+配额淘汰；「我的」页可查看与清除；离线横幅明确提示为缓存内容；不缓存 AI/语音/写操作 |
 | 浏览器预览断网时静态资源/懒加载 chunk 不可用 | 浏览器端只保证已打开页面的 SPA 浏览（文档写明）；Android 前端资源随 APK 本地化，无此问题；管理端弱网测试改为已加载页面内刷新 |
@@ -158,7 +160,7 @@
 ## 8. 不在本次范围
 
 - 地图/GPS/经纬度/定位权限、地图 SDK；iOS；自定义 Live2D/3D 形象上传；扫描 PDF OCR；旧 `.doc/.xls`；实时流式/全双工语音；自动更新。
-- 真实 Android 真机、真实 Windows 桌面、公网域名证书、真实豆包/F5 凭证与模型推理的最终人工验收（见清单 K 节）。
+- 公网域名证书（Android release HTTPS）、真实系统断网/低端机/ASR 准确率、Windows 卸载与真实 DPI 观感等剩余人工验收（见清单 K 节）。
 - 多实例/外置队列/对象存储/CDN/监控告警等远期运维增强。
 
 ## 9. 评审检查清单
@@ -173,6 +175,7 @@
 - [ ] 审核生产 Compose（服务/依赖/卷/健康检查/worker 拆分/nginx SSE/可选 HTTPS）；确认 `.env.example` 无真实密钥；
 - [ ] 审核环境变量覆盖与 `XJ_LLM_API_KEY` 兼容、worker 入口；
 - [ ] 复跑后端 199 项、前端 40 项、构建、浏览器冒烟；
-- [ ] 在真实 Android 真机 + Windows 桌面 + 域名 HTTPS 环境补做端到端验收（清单 K 节）并更新记录；
+- [x] 在真实 Android 真机（HONOR 70）与真实 Windows 桌面完成端到端联调并更新记录（2026-12-31）；
+- [ ] 在域名 HTTPS 环境补做 Android release 包联网验收，并补做清单 K 节剩余项；
 - [ ] 确认 OpenAPI（118 路径，0.5.0）与 `schema.d.ts` 一致；
 - [ ] 确认 CI 工作流在 GitHub 上首次运行通过。

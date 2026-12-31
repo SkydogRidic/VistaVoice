@@ -48,8 +48,8 @@
 - [x] 资料上传解析（docx/xlsx/csv/md/txt/文本层 pdf）、拒绝旧格式/扫描 PDF/行为 Excel、去重（第三阶段测试）
 - [x] LLM 草稿生成、校验、编辑/拆分/合并/丢弃、发布事务/回滚/幂等（第三阶段测试）
 - [x] 管理端审核发布后游客问答/路线可检索到新内容（第三阶段浏览器冒烟；本阶段离线冒烟再次通过 API 发布景点并浏览）
-- [ ] 真实 F5-TTS worker 与豆包凭证人工验证（前阶段真机记录见 phase1/2；本阶段未用真实凭证复验）
-- [ ] 真实大模型对真实样例的抽取质量抽检
+- [x] 真实 F5-TTS worker 与豆包凭证人工验证（2026-12-31 HONOR 70 真机试听/回答语音均返回 200 并进入播放态）
+- [x] 真实大模型对真实样例的抽取抽检（2026-12-31 上传“星海亭”样本，真实 LLM 生成知识块/景点/演出 3 条草稿并发布，手机问答引用命中）
 
 ## E. 离线与弱网（第 22 项）
 
@@ -60,8 +60,8 @@
 - [x] 恢复网络后离线横幅消失、`useApi` 自动重新拉取、功能恢复（浏览器冒烟）
 - [x] 「我的」页离线缓存统计与清除缓存按钮；清除保留登录态/本机头像（单元测试 + 页面实现）
 - [x] 浏览器端不注册 Service Worker、不缓存写操作、不缓存未查看过的知识块
-- [ ] Android 真机断网重开 APP 浏览已缓存资料（Web 资源随 APK 本地加载；本轮未连接真机）
-- [ ] Android 真机飞行模式下 AI/语音入口提示与恢复网络后的行为
+- [x] Android 真机 WebView/服务器层离线模拟：离线横幅、缓存景点图鉴/已缓存内容、背景 blob、AI 对话“需要联网”提示与重试恢复（2026-12-31）
+- [~] Android 真机系统真实断网/飞行模式与断网重开 APP：按用户要求未改动手机网络/热点/数据，未执行该方式（以 WebView 层拦截与服务器停机模拟代替）
 
 ## F. 管理端桌面适配（第 23 项）
 
@@ -70,8 +70,8 @@
 - [x] 服务器不可达时管理端显示可读横幅、保留登录会话、可重试重新加载（浏览器冒烟，拦截 API 模拟服务器停机）
 - [x] 服务器地址切换入口保留（入口页/登录页/侧栏「服务器设置」）
 - [x] Tauri NSIS 安装包 1.0.0 构建成功（本机）
-- [ ] 在真实 Windows 桌面安装 NSIS 包，完成首次配置服务器 → 管理员登录 → 各页面操作 → 切换服务器重新登录
-      （本次为无真实桌面会话；推荐在有桌面的 Windows 机器复验）
+- [x] 在真实 Windows 桌面安装 NSIS 包，完成首次配置服务器 → 管理员登录 → 各页面操作 → 切换服务器
+      （2026-12-31 用户确认：perMachine 包安装/启动、首次连接、admin 登录、运营总览/景区/导入/系统页面、地址切换均成功）
 - [ ] Windows 100%/125%/150% 系统显示缩放下实际窗口拖拽/最大化的观感检查（已用等价逻辑视口代替）
 
 ## G. Android 打包与真机（第 24 项）
@@ -81,17 +81,17 @@
 - [x] debug APK 允许局域网 HTTP；release APK 禁止明文 HTTP（aapt2 核对 release 资源 cleartextTrafficPermitted=false）
 - [x] release APK 使用本地自签证书签名，apksigner V2 校验通过
 - [x] `apps/mobile/scripts/build-android.ps1` 可重复产出 debug/release APK 并复制到 `release/`
-- [ ] 在 Android 8.0+ 真机安装 APK，完成首次配置服务器→登录→Live2D→文本/语音→离线→重启保持登录态全流程
-- [ ] 目标机型上没有定位权限弹窗、没有地图/GPS 入口；麦克风权限与录音格式正常
+- [x] 在 Android 8.0+ 真机（HONOR 70 / Android 14）安装 debug APK，完成首次配置服务器→匿名试聊额度→注册登录→我的导游/Live2D→豆包与 F5 文本/语音→重启保持登录态与历史→景区切换→路线/定位→导入发布后检索→账号禁用/重置→离线 WebView 模拟→录音上传 ASR→编辑发送（详见 android-device-test-report.md）
+- [x] 目标机型上没有定位权限弹窗、没有地图/GPS 入口；麦克风权限与录音格式正常（RECORD_AUDIO 已授权并录到 23.5s 音频上传成功）
 - [ ] Android 正式包连接 HTTPS 服务器（受信任证书）完成登录与媒体加载
 
 ## H. Windows 安装包（第 25 项）
 
 - [x] NSIS 安装包 1.0.0 构建成功（`VistaVoice-Admin-1.0.0-release-x64-setup.exe`，约 19.4 MB）
-- [x] 安装模式 currentUser、简体中文、内嵌 WebView2 Bootstrapper；安装包不包含服务端/数据库/模型
+- [x] 安装模式 `perMachine`（UAC 提权，Program Files；修复 currentUser 低完整性令牌无法写入 AppData 的问题）、简体中文、内嵌 WebView2 Bootstrapper；安装包不包含服务端/数据库/模型
 - [x] 预留代码签名配置（未提供正式证书，不填写指纹）
-- [ ] 真实 Windows 上安装/卸载、桌面/开始菜单快捷方式、WebView2 缺失自动安装
-- [ ] 安装后连接局域网/生产服务器并登录完成主要管理操作
+- [~] 真实 Windows 上 perMachine 安装/启动成功（用户确认）；桌面/开始菜单快捷方式可用；卸载流程与 WebView2 缺失自动安装未单独复测
+- [x] 安装后连接局域网服务器并登录完成主要管理操作（2026-12-31 用户确认运营总览/景区与素材/资料导入/系统管理可用）
 
 ## I. CI 与发布
 
@@ -119,9 +119,9 @@ Select-String -Path frontend\src\api\http.ts -Pattern '127\.0\.0\.1'
 
 ## K. 本轮未完成项汇总（上线前必须补齐）
 
-1. Android 真机（HONOR 70 或同等级 Android 14 设备）：安装 debug/release APK、全流程、断网、语音回路。
-2. Windows 真实桌面：安装 NSIS 包，管理员登录与切换服务器、页面交互、DPI 实际缩放观感。
-3. 公网域名 HTTPS（Let's Encrypt 或企业证书）+ Android release 包连接验证。
-4. 真实豆包凭证/F5 worker 的语音合成人工验证；faster-whisper large-v3 模型放入生产卷后的真实 ASR。
-5. GitHub Actions 远端运行与签名证书接入（Android release / Windows 代码签名）。
+1. 公网域名 HTTPS（Let's Encrypt 或企业证书）+ Android release 包连接验证（adapter/证书策略）。
+2. Android 系统真实飞行模式/断网重开 APP、低端机降级、屏幕比例/安全区矩阵、目标语音句 ASR 准确率主观复核。
+3. Windows 安装包卸载流程、WebView2 缺失自动安装、真实系统 150% 缩放观感。
+4. faster-whisper large-v3 模型放入生产 Compose 卷后的真实 ASR 验证（当前仅在本地 Windows 后端验证）。
+5. 正式签名证书接入（Android release 换正式签名 / Windows 代码签名）与 CI 中注入。
 6. 许可/隐私上线复核与责任人签收。

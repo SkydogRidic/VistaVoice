@@ -91,8 +91,11 @@ application-label:'VistaVoice'
 签名核对：`apksigner verify --print-certs release/VistaVoice-1.0.0-release.apk` 通过
 （`V2 Signer: certificate DN: CN=VistaVoice, OU=VistaVoice, O=VistaVoice, L=Wuxi, ST=Jiangsu, C=CN`）。
 
-> 本次会话未连接 Android 真机（`adb devices` 为空），未做真机安装/断网/语音复验；
-> 真机步骤见 [e2e-checklist.md](./e2e-checklist.md)。上一阶段（第三阶段）的真机语音链路也未在本轮复验。
+> 2026-12-31 已在 HONOR 70（Android 14，序列号 `AVKY022922012881`）上安装本 debug APK 并清数据，
+> 实测首次局域网配置、匿名额度、注册登录、我的导游/Live2D、豆包与 F5 真实语音、文本问答、重启恢复、
+> 路线/定位、管理端修改生效、资料导入发布后检索、账号禁用/重置、WebView 层离线模拟与 ASR 录音上传；
+> 详见 [android-device-test-report.md](./android-device-test-report.md)。仍未验证 release 包真实 HTTPS 联网、
+> 手机系统真实飞行模式/断网重开、低端机降级与 ASR 目标句准确率。
 
 ### 1.5 安装与首次连接
 
@@ -113,7 +116,7 @@ application-label:'VistaVoice'
 | identifier | `com.vistavoice.admin` |
 | 版本 | 1.0.0（`tauri.conf.json` 与 `Cargo.toml`） |
 | 安装包 | NSIS（`VistaVoice-Admin-1.0.0-release-x64-setup.exe`） |
-| 安装模式 | 当前用户安装（`installMode: currentUser`，无需管理员权限） |
+| 安装模式 | 按机器安装（`installMode: perMachine`，需要 UAC 管理员确认，安装到 Program Files；避免低完整性令牌下写入 `%LOCALAPPDATA%` 失败） |
 | 安装语言 | 简体中文（`languages: ["SimpChinese"]`，不显示语言选择器） |
 | WebView2 | `embedBootstrapper`（安装包内嵌引导器，缺少 WebView2 时自动下载安装，静默） |
 | 最小窗口 | 880×560，默认 1360×860，居中，可拉伸/最大化 |
@@ -140,10 +143,10 @@ powershell -ExecutionPolicy Bypass -File apps\desktop\scripts\build-desktop.ps1
 
 | 产物 | 大小 | 说明 |
 | --- | --- | --- |
-| `release/VistaVoice-Admin-1.0.0-release-x64-setup.exe` | 约 19.4 MB | NSIS 当前用户安装包，内嵌 WebView2 Bootstrapper |
+| `release/VistaVoice-Admin-1.0.0-release-x64-setup.exe` | 约 19.4 MB | NSIS 按机器安装包（UAC 提权），内嵌 WebView2 Bootstrapper |
 
 ```text
-4F43A3E6D2E268F970A313D11AEAB2A9158BFE7AF8B7BCC79B4CCCD3E402F42D  VistaVoice-Admin-1.0.0-release-x64-setup.exe
+91BD3607E1BD2EB5B3DBAA3503271696C4EC80961A6CE048291748E4BA031864  VistaVoice-Admin-1.0.0-release-x64-setup.exe
 ```
 
 构建日志确认 `Finished 1 bundle at: .../VistaVoice Admin_1.0.0_x64-setup.exe`。
@@ -152,7 +155,7 @@ powershell -ExecutionPolicy Bypass -File apps\desktop\scripts\build-desktop.ps1
 
 ### 2.4 安装与连接
 
-1. 双击安装包（当前用户安装，不会把服务装进本机）。
+1. 双击安装包并在 UAC 提示中允许管理员提权（安装到 Program Files；不会把服务端/数据库装进本机）。
 2. 启动 `VistaVoice Admin`，在「连接 VistaVoice 服务器」填写服务器地址并检测连通性；
    详细步骤见 [desktop.md](./desktop.md) 第 4 节。
 3. 管理员登录后即可使用运营总览、知识库、资料导入、景区与素材、数字人、声音库、技能/人设、模型设置、

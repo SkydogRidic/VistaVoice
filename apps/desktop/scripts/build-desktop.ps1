@@ -83,5 +83,5 @@ $sizeMb = [Math]::Round((Get-Item $target).Length / 1MB, 2)
 Write-Host ''
 Write-Host "安装包已生成：$target" -ForegroundColor Green
 Write-Host "版本 $version · $suffix · $sizeMb MB"
-Write-Host '安装说明：双击安装（按当前用户安装，无需管理员权限）；首次运行若缺 WebView2 由安装包引导安装。' -ForegroundColor DarkGray
+Write-Host '安装说明：双击并在 UAC 提示中允许管理员提权（安装到 Program Files，按机器安装）；首次运行若缺 WebView2 由安装包引导安装。' -ForegroundColor DarkGray
 exit 0
