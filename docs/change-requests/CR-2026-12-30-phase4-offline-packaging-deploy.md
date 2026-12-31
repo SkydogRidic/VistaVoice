@@ -9,7 +9,7 @@
 | 分支 | `feat/phase4-offline-packaging-deploy` |
 | PR 标题 | `feat: 完成第四阶段离线、桌面打包、Docker/HTTPS 部署与首版验收` |
 | 变更基线 | `origin/main` @ `96351c0`（已包含第三阶段 PR #12） |
-| 关联 PR | [#13](https://github.com/SkydogRidic/VistaVoice/pull/13) |
+| 关联 PR | [#13](https://github.com/SkydogRidic/VistaVoice/pull/13)（已合并）；真机联调记录与 Windows 安装器 perMachine 修复见后续 [#14](https://github.com/SkydogRidic/VistaVoice/pull/14) |
 | 关联路线图 | [feature-roadmap.md](../feature-roadmap.md) 第四阶段（第 22–27 项） |
 
 ## 1. 背景与目标
