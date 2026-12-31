@@ -9,6 +9,7 @@ import { Icon } from '../components/Art';
 import { useToast } from '../components/Toast';
 import { useVisitor } from './VisitorContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
+import { isOnline } from '../lib/netState';
 
 const EMPTY: GuideComboInput = { avatar_id: '', voice_id: '', persona_id: '' };
 
@@ -74,6 +75,10 @@ export function Guide() {
     if (!user) {
       setAuthOpen(true);
       toast('登录后可以试听声线', 'info');
+      return;
+    }
+    if (!isOnline()) {
+      toast('声线试听需要联网合成，离线时仍可查看已缓存的形象、声线与性格。', 'info');
       return;
     }
     if (previewing === voiceId) {

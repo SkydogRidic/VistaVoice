@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 # config.yaml 的 llm.api_key 留空时，密钥从这个环境变量读，避免把 key 写进文件。
 API_KEY_ENV = "XJ_LLM_API_KEY"
+API_KEY_ENV_ALIASES = (API_KEY_ENV, "VV_LLM_API_KEY")
 
 # 讲解员基础人设（单轮 /ask）在 backend/skills/guide-persona/ask.md，
 # 由 skills.persona_text("ask") 在每次组装系统提示时读取；改人设直接改该文件。
@@ -72,11 +73,18 @@ def _settings() -> dict:
     cfg = get_config().llm
     api_key = str(getattr(cfg, "api_key", "") or "").strip()
     if not api_key:
-        api_key = os.environ.get(API_KEY_ENV, "").strip()
+        api_key = next(
+            (os.environ.get(name, "").strip() for name in API_KEY_ENV_ALIASES
+             if os.environ.get(name, "").strip()),
+            "",
+        )
+    # 部署时可用环境变量覆盖服务地址与模型名（管理后台保存的运行时配置仍优先于 config.yaml）。
+    api_base = os.environ.get("VV_LLM_API_BASE", "").strip() or str(getattr(cfg, "api_base", "") or "").strip()
+    model = os.environ.get("VV_LLM_MODEL", "").strip() or str(getattr(cfg, "model", "") or "").strip()
     return {
-        "api_base": str(getattr(cfg, "api_base", "") or "").strip(),
+        "api_base": api_base,
         "api_key": api_key,
-        "model": str(getattr(cfg, "model", "") or "").strip(),
+        "model": model,
         "timeout": float(getattr(cfg, "timeout_sec", 30) or 30),
         "temperature": float(getattr(cfg, "temperature", 0.2) or 0.0),
         "max_tokens": int(getattr(cfg, "max_tokens", 800) or 800),

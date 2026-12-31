@@ -65,10 +65,11 @@ def _no_real_llm_key():
 
     测试一律不带走网络的作答路径：作答相关用例都把 llm 的配置和调用替换成假的。
     """
-    saved = os.environ.pop("XJ_LLM_API_KEY", None)
+    saved = {name: os.environ.pop(name, None) for name in ("XJ_LLM_API_KEY", "VV_LLM_API_KEY")}
     yield
-    if saved is not None:
-        os.environ["XJ_LLM_API_KEY"] = saved
+    for name, value in saved.items():
+        if value is not None:
+            os.environ[name] = value
 
 
 @pytest.fixture(scope="session", autouse=True)

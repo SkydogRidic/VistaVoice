@@ -1,14 +1,17 @@
 {
   "name": "vistavoice-mobile",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "VistaVoice 游客端 Android 壳（Capacitor，复用 frontend 构建产物）",
   "scripts": {
     "build:web": "npm --prefix ../../frontend run build",
     "sync:android": "npm run build:web && cap sync android",
     "add:android": "cap add android",
     "open:android": "cap open android",
-    "build:debug": "npm run sync:android && cd android && gradlew.bat assembleDebug"
+    "generate:assets": "python scripts/generate_assets.py",
+    "build:debug": "powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 -Mode debug",
+    "build:release": "powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 -Mode release",
+    "init:keystore": "powershell -ExecutionPolicy Bypass -File scripts/init-release-keystore.ps1"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",

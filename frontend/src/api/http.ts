@@ -1,3 +1,7 @@
+import {
+  markNetworkFailure, markNetworkSuccess, networkErrorMessage,
+} from '../lib/netState';
+
 const ADMIN_TOKEN_KEY = 'xj.token';
 const ADMIN_REFRESH_KEY = 'xj.refresh';
 const ADMIN_USER_KEY = 'xj.user';
@@ -95,7 +99,12 @@ export function normalizeApiBase(input: string): string {
 }
 
 export function getDefaultApiBase(): string {
-  return String(import.meta.env.VITE_API_BASE ?? '').trim().replace(/\/+$/, '');
+  const raw = String(import.meta.env.VITE_API_BASE ?? '').trim();
+  // 生产部署（Docker/nginx/Caddy 同源反代）可用 `/` 或 `same-origin` 表示“当前页面来源”。
+  if (raw === '/' || raw.toLowerCase() === 'same-origin') {
+    return typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+  }
+  return raw.replace(/\/+$/, '');
 }
 
 /** 当前生效的服务器地址：APP 内保存值 > 构建默认值 > 网页调试默认；原生壳未配置时返回空串。 */
@@ -443,6 +452,14 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
       headers,
       body: isForm ? (opts.body as FormData) : opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: opts.signal,
+    }).then((response) => {
+      // 能收到任意 HTTP 响应就说明服务器可达（4xx/5xx 是服务器给出的业务错误）。
+      markNetworkSuccess();
+      return response;
+    }).catch((error: unknown) => {
+      if ((error as Error)?.name === 'AbortError') throw error;
+      markNetworkFailure();
+      throw new ApiError(0, networkErrorMessage());
     });
   };
 
@@ -492,10 +509,18 @@ export async function visitorFetch(path: string, init: RequestInit = {}): Promis
     if (token) headers.set('Authorization', `Bearer ${token}`);
     return { ...init, headers };
   };
-  let res = await fetch(`${apiBase()}${path}`, withHeaders());
+  const send = (): Promise<Response> => fetch(`${apiBase()}${path}`, withHeaders()).then((response) => {
+    markNetworkSuccess();
+    return response;
+  }).catch((error: unknown) => {
+    if ((error as Error)?.name === 'AbortError') throw error;
+    markNetworkFailure();
+    throw new ApiError(0, networkErrorMessage());
+  });
+  let res = await send();
   if (res.status === 401 && !path.endsWith('/refresh') && getVisitorRefreshToken()) {
     if (await refreshVisitorAccess()) {
-      res = await fetch(`${apiBase()}${path}`, withHeaders());
+      res = await send();
     }
   }
   return res;

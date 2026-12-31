@@ -20,6 +20,9 @@ samples/
 backend/skills/juan/
 backend/.env
 deploy/dev/.env
+deploy/prod/.env
+deploy/prod/models/*
+!deploy/prod/models/.gitkeep
 
 # Frontend dependencies, build output and local env
 frontend/node_modules/
@@ -36,6 +39,12 @@ apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
 apps/mobile/android/app/build/
 apps/mobile/android/.gradle/
+apps/mobile/android/keystore/
+apps/mobile/android/keystore.properties
+apps/mobile/android/local.properties
+
+# Built installable artifacts (rebuild with the scripts in apps/mobile and apps/desktop)
+/release/
 
 # Live2D sample models and official preview images are downloaded locally, not redistributed
 frontend/public/avatar/live2d/models/

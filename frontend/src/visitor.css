@@ -608,3 +608,15 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   .guide-stage-box .stage-frame { height: 300px; }
   .guide-avatar-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- 第四阶段：离线/弱网提示 ---------- */
+.offline-banner {
+  display: flex; align-items: center; justify-content: center; gap: 8px 14px; flex-wrap: wrap;
+  padding: 8px var(--edge); font-size: 13px; line-height: 1.5;
+  color: #6b4a14; background: #fff4d6; border-bottom: 1px solid #f0d9a6;
+  position: relative; z-index: 6; text-align: center;
+}
+.offline-banner b { color: #8a5a0b; }
+.offline-banner .btn { border-color: #d9b879; color: #6b4a14; background: #fffdf6; }
+.offline-banner .btn:disabled { opacity: .6; }
+[data-page="chat"] .offline-banner { flex: none; }

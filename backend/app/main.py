@@ -59,7 +59,7 @@ app = FastAPI(
         "景区知识 RAG 数据库与数字人导览后端：问答 / 检索 / 路线 / 讲解 / 情绪 / 报告 / 大屏。\n\n"
         "接口同时支持 `/api/...` 与 `/api/v1/...` 两种路径（SRS 3.1.4 版本化要求）。"
     ),
-    version="0.4.0",
+    version="0.5.0",
     lifespan=lifespan,
 )
 

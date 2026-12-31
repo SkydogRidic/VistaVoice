@@ -1,0 +1,6 @@
+# 可选 HTTPS 入口（docker compose --profile https up -d）。
+# SITE_ADDRESS 可以是域名（自动申请 Let's Encrypt 证书）或内网域名/IP（配合内部 CA / tls internal）。
+{$SITE_ADDRESS:localhost} {
+    encode zstd gzip
+    reverse_proxy web:80
+}

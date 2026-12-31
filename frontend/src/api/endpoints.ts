@@ -1,4 +1,7 @@
-import { api, downloadFile, type VisitorTokenBundle, type VisitorUser } from './http';
+import {
+  api, downloadFile, getStoredVisitorUser, type VisitorTokenBundle, type VisitorUser,
+} from './http';
+import { cacheKeys, cacheSet, cachedGet, primeMedia } from '../lib/offline';
 import type {
   AdminArea,
   AdminChunk,
@@ -109,10 +112,21 @@ export const guestApi = {
 };
 
 export const publicApi = {
-  scenes: () => api<Scene[]>('/api/public/scenes'),
-  areas: () => api<AreaPublic[]>('/api/public/areas'),
-  attractions: (areaId: string) => api<Attraction[]>(`/api/public/areas/${encodeURIComponent(areaId)}/attractions`),
-  attraction: (attractionId: string) => api<Attraction>(`/api/public/attractions/${encodeURIComponent(attractionId)}`),
+  scenes: () => cachedGet(cacheKeys.scenes(), async () => {
+    const data = await api<Scene[]>('/api/public/scenes');
+    // 在线时顺带把景区背景图存入 Cache Storage，断网后仍能显示已缓存景区的背景。
+    void primeMedia(data.map((item) => item.background_url));
+    return data;
+  }),
+  areas: () => cachedGet(cacheKeys.areas(), () => api<AreaPublic[]>('/api/public/areas')),
+  attractions: (areaId: string) => cachedGet(
+    cacheKeys.attractions(areaId),
+    () => api<Attraction[]>(`/api/public/areas/${encodeURIComponent(areaId)}/attractions`),
+  ),
+  attraction: (attractionId: string) => cachedGet(
+    cacheKeys.attraction(attractionId),
+    () => api<Attraction>(`/api/public/attractions/${encodeURIComponent(attractionId)}`),
+  ),
   avatar: (areaId: string) => api<AvatarInfo>(`/api/public/areas/${encodeURIComponent(areaId)}/avatar`),
 
   recommend: (body: {
@@ -139,7 +153,10 @@ export const publicApi = {
   locateHistory: (areaId?: string) =>
     api<{ items: LocateRecord[] }>(`/api/public/locate/history${qs({ area_id: areaId })}`),
 
-  chunk: (chunkId: number) => api<ChunkDetail>(`/api/public/chunks/${chunkId}`),
+  chunk: (chunkId: number) => cachedGet(
+    cacheKeys.chunk(chunkId),
+    () => api<ChunkDetail>(`/api/public/chunks/${chunkId}`),
+  ),
   search: (body: { area_id: string; q: string; top_k?: number }) =>
     api<{ qa_id: number; hits: Hit[] }>('/api/public/search', { method: 'POST', body }),
 
@@ -160,14 +177,28 @@ export const publicApi = {
     api<Response>('/api/public/voice/audio', { method: 'POST', body, raw: true }),
   voiceAnswer: (body: { area_id: string; text: string; voice_id?: string; speed?: number }) =>
     api<Response>('/api/public/voice/answer', { method: 'POST', body, raw: true }),
-  guideOptions: (areaId: string) =>
-    api<GuideOptions>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-options`),
-  guideConfig: (areaId: string) =>
-    api<GuideConfig>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-config`),
-  saveGuideConfig: (areaId: string, body: GuideComboInput) =>
-    api<GuideConfig>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-config`, {
+  guideOptions: (areaId: string) => cachedGet(cacheKeys.guideOptions(areaId), async () => {
+    const data = await api<GuideOptions>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-options`);
+    void primeMedia([data.area?.background_url]);
+    return data;
+  }),
+  guideConfig: (areaId: string) => {
+    // 账号配置按 游客 id + 景区 缓存，换账号登录不会读到上一位游客的缓存。
+    const userId = getStoredVisitorUser()?.id ?? 0;
+    return cachedGet(
+      cacheKeys.guideConfig(userId, areaId),
+      () => api<GuideConfig>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-config`),
+    );
+  },
+  saveGuideConfig: async (areaId: string, body: GuideComboInput) => {
+    const saved = await api<GuideConfig>(`/api/public/areas/${encodeURIComponent(areaId)}/guide-config`, {
       method: 'PUT', body,
-    }),
+    });
+    // 保存成功后同步更新离线缓存，断网重开仍能看到上次保存的搭配。
+    const userId = getStoredVisitorUser()?.id ?? 0;
+    cacheSet(cacheKeys.guideConfig(userId, areaId), saved);
+    return saved;
+  },
   voiceSample: async (body: { area_id: string; voice_id: string; text?: string }): Promise<Blob> => {
     const response = await api<Response>('/api/public/voice/sample', {
       method: 'POST', body, raw: true,
