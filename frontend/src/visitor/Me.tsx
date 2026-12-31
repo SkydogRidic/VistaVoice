@@ -7,6 +7,7 @@ import { formatDate } from '../lib/format';
 import { clearOfflineCache, useOfflineCacheInfo } from '../lib/offline';
 import { useVisitor } from './VisitorContext';
 import { VisitorAuthDialog } from './VisitorAuthDialog';
+import { isOnline } from '../lib/netState';
 import {
   PROFILE_AVATARS, createProfileAvatarDataUrl, profileAvatarSrc, readProfileAvatar, saveProfileAvatar,
   type ProfileAvatarSelection,
@@ -69,8 +70,13 @@ export function Me() {
     setClearingCache(true);
     try {
       await clearOfflineCache();
+      if (isOnline()) {
+        // 清掉缓存后重新加载一次，避免当前页继续显示旧缓存里的景区背景/资料。
+        window.location.reload();
+        return;
+      }
       refreshCacheInfo();
-      toast('离线缓存已清除');
+      toast('离线缓存已清除；恢复联网后会重新加载景区资料');
     } finally {
       setClearingCache(false);
     }
@@ -217,8 +223,9 @@ export function Me() {
             {guide.persona ? ` · ${guide.persona.name}` : ''}
             {guide.voice ? ` · ${guide.voice.name}` : ' · 暂无可用声线'}
           </p>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate('/visitor/guide')}>
-            配置我的导游
+          <button type="button" className="btn btn-primary btn-sm" data-testid="guide-config-entry"
+            onClick={() => navigate('/visitor/guide')}>
+            配置导游形象 / 声线 / 性格
           </button>
         </section>
       ) : null}

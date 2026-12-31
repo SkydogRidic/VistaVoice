@@ -139,3 +139,59 @@
 - 低端机降帧/WebGL 失败降级、不同屏幕比例/安全区的完整矩阵；
 - 目标语音句的 ASR 识别准确率（环境噪声干扰；识别链路已通）；
 - Tauri 安装包卸载流程与真实系统 DPI 观感（安装/运行/登录/页面/地址切换已由用户在桌面确认）。
+
+## 12. 2026-12-31 用户反馈的 4 项手机端问题修复复验
+
+### 12.1 启动页 logo 的 V 看不见
+
+- 根因：Android 12+ SplashScreen 主题的 `windowSplashScreenAnimatedIcon` 使用了透明底的
+  `@mipmap/ic_launcher_foreground`（米白色 V + 金点），而 `windowSplashScreenBackground` 是米白 `#F6F1E4`，
+  米白 V 落在米白底上看不见。早先生成的 `drawable*/splash.png`（绿底图标）本身没有问题。
+- 修复：`generate_assets.py` 新增生成 `drawable-nodpi/splash_logo.png`（米白画布内 360px 的
+  **深绿圆角方块 + 米白 V + 金点** 完整 logo），`styles.xml` 的 `windowSplashScreenAnimatedIcon` 改指向它。
+- 真机复验：冷启动抓屏（[e2e-android-splash-logo.png](./e2e-android-splash-logo.png)）可见米白底上的
+  绿色 logo 与清晰的米白 V；启动完成进入首页。
+
+### 12.2 首次启动改为景区选择 + 导游配置，之后记住选择
+
+- 新增 `frontend/src/visitor/VisitorSetup.tsx`（路由 `/visitor/setup`）：
+  同一页内按顺序选择 **景区** → **形象** → **声线** → **性格**（含 Live2D 预览），底部
+  「完成配置，进入<景区>」。配置页隐藏底部导航，未完成前原生 APP 不能绕过进入主界面。
+- 新增 `frontend/src/visitor/onboarding.ts`：`vv.visitor.onboarded` 与 `vv.scene.selected` 持久化；
+  `App.tsx` 的 `RootEntry` 与 `VisitorShell` 对原生壳做首开守卫；完成配置后写入并跳到 `/visitor/welcome`。
+  之后启动（以及从「我的」切换景区）都进入/沿用上次选择的景区，不再要求配置。
+- 真机复验（新 APK + `pm clear`，通过 `adb reverse` 连接干净演示副本）：
+  1) 首次配置服务器 `http://127.0.0.1:8765` 后进入 `/visitor/setup`（非灵山首页），底部导航隐藏；
+     页面文案/控件见截图 [e2e-android-first-run-setup.png](./e2e-android-first-run-setup.png)；
+  2) 选 **拈花湾禅意小镇 + Mark + 博学考据派 + 小娟 F5** → 完成 → 欢迎页显示拈花湾/Mark/博学考据派，
+     `vv.visitor.onboarded=1`、`vv.scene.selected=nianhuawan`、`xj.guide.nianhuawan` 已写入；
+  3) 强制停止并重开 APP：直接进入 `/visitor/welcome`，仍为拈花湾 + Mark，**没有再次出现配置页**；
+  4) 在「我的」切到灵山胜境后重开：直接进入灵山胜境，确认记住的是所选景区而非写死灵山。
+
+### 12.3 清除缓存后灵山背景异常
+
+- 排查结论：原演示库 `backend/data/xiaojuan.db`（SHA-256 `8DD9F32B…DF8085`，本轮未修改）的灵山
+  `background_url` 为空，正常应回退到内置 `/art/ling.webp`。手机缓存的 `vv.cache.v1.scenes` 与
+  Cache Storage 中残留的是上一轮**隔离测试服**里为验证而设置的主题 `#336699` 与测试背景
+  `/media/areas/lingshan/bg-adeea44f2c43.png`（源于 `.runtime-temp/e2e` 副本，不在原库/原 uploads）。
+  旧版本清除离线缓存后当前页的 React 状态仍保留旧背景 blob；且系统“清除缓存”不会清 localStorage。
+- 修复/清理：
+  - 新 APK 安装时 `pm clear` 清除了手机上的旧测试缓存与配置；
+  - `Me` 页「清除离线缓存」在线时清除后自动 `location.reload()`（重新向当前服务器拉取 scenes/导游素材并重建背景），
+    离线时提示恢复联网后重新加载；
+  - 真机在干净演示副本上切到灵山后执行清除缓存：后端收到新的 `GET /api/public/scenes`，页面重载后
+    `--landscape = url(/art/ling.webp)`、`--pine = #28594f`（内置默认），缓存重建为 scenes/guideOptions，
+    不再是 blob 或测试背景；首页截图见 [e2e-android-home-clean-lingshan.png](./e2e-android-home-clean-lingshan.png)。
+- 说明：验证时手机 Wi‑Fi 未连接到原 192.168.68.x 局域网（PC 侧 WLAN 也已变为 10.30.175.21），
+  按此前约定回退到 `adb reverse tcp:8765 tcp:8765` + `http://127.0.0.1:8765`；**未改动手机网络/热点/数据开关**。
+  验证服务端使用原演示库的干净副本（`.runtime-temp/verify`），原库哈希仍为 `8DD9F32B…DF8085`。
+
+### 12.4 “我的导游”入口移到「我的」
+
+- `Welcome.tsx` 首页移除了「我的导游」按钮（首页动作只剩「开始对话」「规划路线」）；
+  「我的」页保留/强化导游配置卡片，按钮改为 **「配置导游形象 / 声线 / 性格」**
+  （`data-testid="guide-config-entry"`）。真机验证：首页无该按钮；「我的」可见入口，点击进入
+  导游配置页并显示当前搭配（截图 [e2e-android-me-guide-entry.png](./e2e-android-me-guide-entry.png)）。
+- 前端新增 `onboarding.test.ts` 4 项；`npm test` 现为 **8 个文件 44 项全部通过**，`typecheck` 通过。
+  debug/release APK 与 Windows 安装包已用包含以上修复的前端重新构建（新哈希见
+  [acceptance.md](./acceptance.md) 第 8 节与 [packaging.md](./packaging.md)）。

@@ -17,6 +17,7 @@ import { useCachedMediaUrl } from '../lib/offline';
 import {
   buildGuideConfig, clearLocalGuide, readLocalGuide, sameGuide, writeLocalGuide,
 } from './guideStorage';
+import { isOnboarded, readSelectedScene, writeSelectedScene } from './onboarding';
 
 const SCENE_KEY = 'xj.scene';
 
@@ -31,7 +32,7 @@ export function VisitorShell() {
   const [retrying, setRetrying] = useState(false);
   const net = useNetworkState();
   const { data: scenes, loading, error, reload } = useApi(() => publicApi.scenes(), []);
-  const [sceneId, setSceneId] = useState<string>(() => sessionStorage.getItem(SCENE_KEY) ?? '');
+  const [sceneId, setSceneId] = useState<string>(() => readSelectedScene() || sessionStorage.getItem(SCENE_KEY) || '');
 
   useEffect(() => {
     if (!scenes?.length) return;
@@ -40,8 +41,16 @@ export function VisitorShell() {
     if (!enabled.some((scene) => scene.id === sceneId)) {
       setSceneId(enabled[0].id);
       sessionStorage.setItem(SCENE_KEY, enabled[0].id);
+      writeSelectedScene(enabled[0].id);
     }
   }, [scenes, sceneId]);
+
+  // 原生 APP 首次启动（或清除应用数据后）必须先完成景区 + 导游配置；
+  // 完成后写入 onboarded，之后直接进入上次选择的景区。
+  useEffect(() => {
+    if (!isCapacitorNative()) return;
+    if (!isOnboarded() && page !== 'setup') navigate('/visitor/setup', { replace: true });
+  }, [page, navigate]);
 
   const scene: Scene | null = useMemo(
     () => scenes?.find((item) => item.id === sceneId) ?? scenes?.[0] ?? null,
@@ -104,22 +113,22 @@ export function VisitorShell() {
   }, [guide, scene?.id, scene?.guide, guideOptionsState.data]);
 
   const reloadGuide = useCallback(() => setGuideVersion((value) => value + 1), []);
-  const applyGuide = useCallback(async (combo: GuideComboInput) => {
-    if (!scene) return;
+  const applyGuide = useCallback(async (combo: GuideComboInput): Promise<boolean> => {
+    if (!scene) return false;
     if (!user) {
       const options = guideOptionsState.data;
       if (!options) {
         toast('导游选项还在加载，请稍后再试', 'info');
-        return;
+        return false;
       }
       writeLocalGuide(scene.id, combo);
       setGuide(buildGuideConfig(options, combo, 'local'));
       toast('已保存到本机；登录后会沿用或同步到账号');
-      return;
+      return true;
     }
     if (!isOnline()) {
       toast('保存到账号需要联网；当前为离线模式，可继续查看已缓存的搭配与资料', 'info');
-      return;
+      return false;
     }
     setGuideBusy(true);
     try {
@@ -127,8 +136,10 @@ export function VisitorShell() {
       clearLocalGuide(scene.id);
       setGuide(saved);
       toast('我的导游已保存到账号');
+      return true;
     } catch (err) {
       toast(err instanceof Error ? err.message : '保存失败，请稍后重试', 'error');
+      return false;
     } finally {
       setGuideBusy(false);
     }
@@ -210,6 +221,7 @@ export function VisitorShell() {
       if (!scene || toAreaId === scene.id) return;
       setSceneId(toAreaId);
       sessionStorage.setItem(SCENE_KEY, toAreaId);
+      writeSelectedScene(toAreaId);
       publicApi
         .switchScene({ to_area_id: toAreaId, from_area_id: scene.id, session_id: sessionId })
         .then(() => toast(`已切换到「${scenes?.find((s) => s.id === toAreaId)?.name ?? toAreaId}」`))
@@ -231,6 +243,7 @@ export function VisitorShell() {
         style={sceneThemeStyle(themedScene)}
         data-scene={scene?.id}
         data-page={page}
+        data-onboarding={page === 'setup' ? 'true' : undefined}
         data-online={net.online ? 'true' : 'false'}
         data-native={isCapacitorNative() ? 'true' : undefined}
         data-keyboard-open={keyboardOpen ? 'true' : undefined}

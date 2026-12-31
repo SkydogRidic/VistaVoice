@@ -11,9 +11,11 @@ import { Locate } from './visitor/Locate';
 import { Attraction } from './visitor/Attraction';
 import { Me } from './visitor/Me';
 import { Guide } from './visitor/Guide';
+import { VisitorSetup } from './visitor/VisitorSetup';
 import { EntryPage } from './EntryPage';
 import { ServerSettingsPage } from './components/ServerSettings';
 import { isCapacitorNative } from './api/http';
+import { hasCompletedSetup } from './visitor/onboarding';
 
 const Dashboard = lazy(() => import('./admin/Dashboard').then(m => ({ default: m.Dashboard })));
 const Knowledge = lazy(() => import('./admin/Knowledge').then(m => ({ default: m.Knowledge })));
@@ -39,9 +41,13 @@ function NotFound() {
   );
 }
 
-/** Android 游客壳直接进入游客端；浏览器入口页仍保留管理端/服务器设置入口。 */
+/**
+ * Android 游客壳：首次启动（未完成配置）先进入景区 + 导游配置页；
+ * 完成后直接进入上次选择的景区。浏览器入口页仍保留管理端/服务器设置入口。
+ */
 function RootEntry() {
-  return isCapacitorNative() ? <Navigate to="/visitor/welcome" replace /> : <EntryPage />;
+  if (!isCapacitorNative()) return <EntryPage />;
+  return <Navigate to={hasCompletedSetup() ? '/visitor/welcome' : '/visitor/setup'} replace />;
 }
 
 export function App() {
@@ -56,6 +62,7 @@ export function App() {
         <Route path="/visitor" element={<VisitorShell />}>
           <Route index element={<Navigate to="/visitor/welcome" replace />} />
           <Route path="welcome" element={<Welcome />} />
+          <Route path="setup" element={<VisitorSetup />} />
           <Route path="chat" element={<Chat />} />
           <Route path="route" element={<RoutePlan />} />
           <Route path="locate" element={<Locate />} />
