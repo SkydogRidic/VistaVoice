@@ -11,7 +11,7 @@
 | `frontend/src/admin/AdminLayout.tsx` | 顶栏下方增加服务器不可达横幅（保留会话、有「重试连接」；成功后重新加载当前页）；侧栏与顶栏布局不变 |
 | `frontend/src/api/http.ts` | 网络失败统一转换为可读的 `ApiError(0, “需要联网：无法连接服务器…”）`，请求超时/断网不再抛出浏览器原文 |
 | `frontend/src/auth/AuthContext.tsx` | 启动校验 `/api/admin/me` 时，只有服务器明确拒绝令牌才清除会话；网络不可达时保留 sessionStorage 登录态，页面显示可读错误 |
-| `apps/desktop/src-tauri/tauri.conf.json` | 版本 1.0.0、最小窗口 880×560、居中显示、NSIS 当前用户安装、简体中文安装界面、内嵌 WebView2 Bootstrapper |
+| `apps/desktop/src-tauri/tauri.conf.json` | 版本 1.0.0、最小窗口 880×560、居中显示、NSIS `perMachine` 按机器安装（UAC 提权）、简体中文安装界面、内嵌 WebView2 Bootstrapper |
 | `apps/desktop/src-tauri/Cargo.toml` | crate 版本 1.0.0 |
 | `apps/desktop/scripts/build-desktop.ps1`、`apps/desktop/package.json` | 一键构建（自动处理 Windows TEMP 不可写问题、定位 cargo、复制安装包到 `release/`） |
 
@@ -68,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File apps\desktop\scripts\build-desktop.ps1
 
 ## 4. 安装/首次连接步骤
 
-1. 双击 `VistaVoice-Admin-<版本>-x64-setup.exe` 安装（当前用户，无需管理员权限），桌面/开始菜单出现 VistaVoice。
+1. 双击 `VistaVoice-Admin-<版本>-x64-setup.exe`，在 UAC 提示中允许管理员提权（安装到 Program Files，所有用户可用），桌面/开始菜单出现 VistaVoice。
 2. 首次启动若尚未配置服务器，会进入「连接 VistaVoice 服务器」页；填写 `http(s)://<服务器地址>`，
    点击「检测连通性」→「保存并进入」。
 3. 管理员账号登录；默认演示账号 `admin / admin`（部署时请修改/重置）。
