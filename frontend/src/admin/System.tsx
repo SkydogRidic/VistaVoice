@@ -422,7 +422,7 @@ function AuditTab() {
       <div className="toolbar">
         <input className="admin-input" style={{ width: 200 }} placeholder="按操作人过滤" value={actor} onChange={(event) => setActor(event.target.value)} />
         <input className="admin-input" style={{ width: 220 }} placeholder="按动作过滤（如 chunk.approve）" value={action} onChange={(event) => setAction(event.target.value)} />
-        <span className="sub" style={{ fontSize: 12 }}>
+        <span className="sub" style={{ fontSize: 13 }}>
           只读审计流，记录管理端全部写操作。
         </span>
       </div>
@@ -450,14 +450,14 @@ function AuditTab() {
                   <td>
                     {row.actor} <span className="chip muted">{row.role}</span>
                   </td>
-                  <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>{row.action}</td>
+                  <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 13 }}>{row.action}</td>
                   <td>
                     {row.target_type}#{row.target_id}
                   </td>
                   <td style={{ maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={row.detail}>
                     {row.detail || '—'}
                   </td>
-                  <td style={{ fontSize: 11.5, color: '#7e93ae' }}>{row.ip}</td>
+                  <td style={{ fontSize: 13, color: 'var(--admin-muted)' }}>{row.ip}</td>
                 </tr>
               ))}
             </tbody>
@@ -499,7 +499,7 @@ function KeysTab() {
           ＋ 创建 Key
         </button>
       </div>
-      <p style={{ padding: '0 14px 8px', fontSize: 12, color: '#7e93ae' }}>用于开放「问答 API」供第三方系统调用；明文只在创建时展示一次。</p>
+      <p style={{ padding: '0 14px 8px', fontSize: 13, color: 'var(--admin-muted)' }}>用于开放「问答 API」供第三方系统调用；明文只在创建时展示一次。</p>
       {keys.loading ? (
         <Loading />
       ) : (
@@ -519,7 +519,7 @@ function KeysTab() {
             {(keys.data ?? []).map((key) => (
               <tr key={key.id}>
                 <td>{key.client_name}</td>
-                <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>{key.prefix}…</td>
+                <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 13 }}>{key.prefix}…</td>
                 <td>
                   <span className={`chip ${key.status === 'active' ? '' : 'muted'}`}>{key.status === 'active' ? '启用' : '停用'}</span>
                 </td>
@@ -605,18 +605,18 @@ function KeysTab() {
       >
         <pre
           style={{
-            background: 'rgba(43, 227, 245, 0.08)',
-            border: '1px solid rgba(43, 227, 245, 0.25)',
+            background: 'var(--panel-2)',
+            border: '1px solid var(--admin-line)',
             borderRadius: 8,
             padding: 14,
             fontSize: 13,
             wordBreak: 'break-all',
-            color: '#bff8ff',
+            color: 'var(--accent)',
           }}
         >
           {created?.plain_key ?? '（后端未返回明文）'}
         </pre>
-        <p style={{ fontSize: 12, color: '#7e93ae', marginTop: 10 }}>
+        <p style={{ fontSize: 13, color: 'var(--admin-muted)', marginTop: 10 }}>
           调用方式：<code>Authorization: Bearer &lt;key&gt;</code>
         </p>
       </Modal>

@@ -4,10 +4,20 @@ import { useAuth } from './auth/AuthContext';
 import { useTheme } from './lib/theme';
 import { DEFAULT_AVATAR_PRESET } from './avatar/presets';
 
-/** 根入口：不再自动跳游客端，让每次打开先明确选择管理员端或游客端。 */
+import { useSyncExternalStore } from 'react';
+import { Portal } from './visitor/Portal';
+
+const desktop = window.matchMedia('(min-width: 951px), (min-width: 761px) and (orientation: landscape)');
+function subscribe(listener: () => void) {
+  desktop.addEventListener('change', listener);
+  return () => desktop.removeEventListener('change', listener);
+}
+
+/** 桌面浏览器展示景区封面，窄屏保留原有入口。 */
 export function EntryPage() {
   useTheme('visitor');
   const { user } = useAuth();
+  if (useSyncExternalStore(subscribe, () => desktop.matches)) return <Portal />;
   return (
     <main className="entry-page">
       <div className="entry-intro">

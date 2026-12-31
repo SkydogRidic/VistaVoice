@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom';
 import { adminApi } from '../api/endpoints';
 import type { DashboardData } from '../api/types';
 import type { EChartsOption } from 'echarts';
-import { Chart } from '../components/Chart';
+import { Chart, chartColors } from '../components/Chart';
 import { ErrorState, Loading } from '../components/States';
 import { useApi, useNow } from '../lib/hooks';
-import { formatNumber, formatPercent } from '../lib/format';
+import { emotionLabel, formatNumber, formatPercent } from '../lib/format';
 
-const MUTED = '#7e8fa8';
-const GRID_LINE = 'rgba(255,255,255,0.06)';
+const MUTED = chartColors.label;
+const GRID_LINE = chartColors.grid;
 
 function fmtClock(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
@@ -33,30 +33,32 @@ export function Screen() {
   const trendOption = useMemo<EChartsOption>(() => {
     const rows = data.data?.trend ?? [];
     return {
-      grid: { left: 44, right: 46, top: 36, bottom: 26 },
+      grid: { left: 12, right: 12, top: 42, bottom: 8, containLabel: true },
       tooltip: { trigger: 'axis' },
-      legend: { textStyle: { color: MUTED }, right: 8, top: 2 },
+      legend: { textStyle: { color: MUTED }, left: 'center', top: 0, itemGap: 20 },
       xAxis: { type: 'category', data: rows.map((row) => row.date.slice(5)), axisLabel: { color: MUTED }, axisLine: { lineStyle: { color: GRID_LINE } } },
       yAxis: [
-        { type: 'value', name: '访问', nameTextStyle: { color: MUTED }, axisLabel: { color: MUTED }, splitLine: { lineStyle: { color: GRID_LINE } } },
-        { type: 'value', name: '满意度', max: 100, nameTextStyle: { color: MUTED }, axisLabel: { color: MUTED, formatter: '{value}%' }, splitLine: { show: false } },
+        { type: 'value', name: '提问数', nameTextStyle: { color: MUTED }, axisLabel: { color: MUTED }, splitLine: { lineStyle: { color: GRID_LINE } } },
+        { type: 'value', name: '满意度', min: 0, max: 100, nameTextStyle: { color: MUTED }, axisLabel: { color: MUTED, formatter: '{value}%' }, splitLine: { show: false } },
       ],
       series: [
         {
           name: '提问',
           type: 'line',
           smooth: true,
-          symbolSize: 5,
-          lineStyle: { width: 2, color: '#22d3ee' },
-          areaStyle: { color: 'rgba(34, 211, 238, 0.18)' },
+          symbolSize: 8,
+          itemStyle: { color: chartColors.green },
+          lineStyle: { width: 2 },
+          areaStyle: { color: 'rgba(22,120,95,.12)' },
           data: rows.map((row) => row.questions),
         },
         {
           name: '会话',
           type: 'line',
           smooth: true,
-          symbolSize: 4,
-          lineStyle: { width: 1.5, color: '#818cf8', type: 'dashed' },
+          symbolSize: 8,
+          itemStyle: { color: chartColors.amber },
+          lineStyle: { width: 2, type: 'dashed' },
           data: rows.map((row) => row.sessions),
         },
         {
@@ -64,7 +66,7 @@ export function Screen() {
           type: 'bar',
           yAxisIndex: 1,
           barWidth: 8,
-          itemStyle: { color: 'rgba(52, 211, 153, 0.35)', borderRadius: [2, 2, 0, 0] },
+          itemStyle: { color: chartColors.blue, borderRadius: [2, 2, 0, 0] },
           data: rows.map((row) => (row.satisfaction_rate == null ? null : Math.round(row.satisfaction_rate * 1000) / 10)),
         },
       ],
@@ -76,9 +78,9 @@ export function Screen() {
     return {
       grid: { left: 40, right: 20, top: 20, bottom: 24 },
       tooltip: {},
-      xAxis: { type: 'category', data: rows.map((row) => row.emotion), axisLabel: { color: MUTED, fontSize: 10 }, axisLine: { lineStyle: { color: GRID_LINE } } },
-      yAxis: { type: 'value', axisLabel: { color: MUTED, fontSize: 10 }, splitLine: { lineStyle: { color: GRID_LINE } } },
-      series: [{ type: 'bar', barWidth: 14, itemStyle: { color: '#f59e0b', borderRadius: [3, 3, 0, 0] }, data: rows.map((row) => row.count) }],
+      xAxis: { type: 'category', data: rows.map((row) => emotionLabel(row.emotion)), axisLabel: { color: MUTED, fontSize: 13 }, axisLine: { lineStyle: { color: GRID_LINE } } },
+      yAxis: { type: 'value', axisLabel: { color: MUTED, fontSize: 13 }, splitLine: { lineStyle: { color: GRID_LINE } } },
+      series: [{ type: 'bar', barWidth: 14, itemStyle: { color: chartColors.amber, borderRadius: [3, 3, 0, 0] }, data: rows.map((row) => row.count) }],
     };
   }, [data.data]);
 
@@ -87,9 +89,9 @@ export function Screen() {
     return {
       grid: { left: 76, right: 26, top: 12, bottom: 22 },
       tooltip: {},
-      xAxis: { type: 'value', axisLabel: { color: MUTED, fontSize: 10 }, splitLine: { lineStyle: { color: GRID_LINE } } },
-      yAxis: { type: 'category', data: rows.map((row) => row.name), axisLabel: { color: MUTED, fontSize: 10 }, axisLine: { lineStyle: { color: GRID_LINE } } },
-      series: [{ type: 'bar', barWidth: 10, itemStyle: { color: '#60a5fa', borderRadius: [0, 3, 3, 0] }, data: rows.map((row) => row.count) }],
+      xAxis: { type: 'value', axisLabel: { color: MUTED, fontSize: 13 }, splitLine: { lineStyle: { color: GRID_LINE } } },
+      yAxis: { type: 'category', data: rows.map((row) => row.name), axisLabel: { color: MUTED, fontSize: 13 }, axisLine: { lineStyle: { color: GRID_LINE } } },
+      series: [{ type: 'bar', barWidth: 10, itemStyle: { color: chartColors.green, borderRadius: [0, 3, 3, 0] }, data: rows.map((row) => row.count) }],
     };
   }, [data.data]);
 
@@ -170,13 +172,13 @@ export function Screen() {
             <h2>热门问题</h2>
             <div style={{ display: 'grid', gap: 7, marginTop: 10 }}>
               {dashboard.hot_questions.slice(0, 8).map((row, index) => (
-                <div key={row.q} style={{ display: 'flex', gap: 8, fontSize: 12.5, alignItems: 'baseline' }}>
-                  <span style={{ color: index < 3 ? '#fbbf24' : MUTED, width: 16 }}>{index + 1}</span>
+                <div key={row.q} style={{ display: 'flex', gap: 8, fontSize: 14, alignItems: 'baseline' }}>
+                  <span style={{ color: index < 3 ? 'var(--admin-gold)' : MUTED, width: 16 }}>{index + 1}</span>
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.q}</span>
                   <span style={{ color: MUTED }}>{row.count}</span>
                 </div>
               ))}
-              {!dashboard.hot_questions.length && <span style={{ color: MUTED, fontSize: 12 }}>暂无数据</span>}
+              {!dashboard.hot_questions.length && <span style={{ color: MUTED, fontSize: 13 }}>暂无数据</span>}
             </div>
           </div>
           <div className="admin-card span-4">
@@ -202,7 +204,7 @@ export function Screen() {
           </div>
           <div className="admin-card span-4">
             <h2>知识流水线</h2>
-            <div style={{ display: 'grid', gap: 8, marginTop: 10, fontSize: 12.5 }}>
+            <div style={{ display: 'grid', gap: 8, marginTop: 10, fontSize: 14 }}>
               {[
                 ['文档', dashboard.pipeline.docs],
                 ['已发布知识块', dashboard.pipeline.approved_chunks],
@@ -219,7 +221,7 @@ export function Screen() {
           </div>
           <div className="admin-card span-12">
             <h2>路线偏好</h2>
-            <div style={{ display: 'flex', gap: 26, marginTop: 10, fontSize: 12.5, flexWrap: 'wrap', color: '#9fb2c9' }}>
+            <div style={{ display: 'flex', gap: 26, marginTop: 10, fontSize: 14, flexWrap: 'wrap', color: 'var(--admin-muted)' }}>
               <span>选择次数：<b>{formatNumber(dashboard.routes.selected)}</b></span>
               <span>热门路线：{dashboard.routes.top_titles.join('、') || '—'}</span>
               <span>热门标签：{dashboard.routes.top_tags.join('、') || '—'}</span>

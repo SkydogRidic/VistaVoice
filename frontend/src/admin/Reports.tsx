@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { adminApi } from '../api/endpoints';
 import type { AdminReport } from '../api/types';
-import { Chart } from '../components/Chart';
+import { Chart, chartColors } from '../components/Chart';
 import type { EChartsOption } from 'echarts';
 import { Modal } from '../components/Modal';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { useToast } from '../components/Toast';
 import { useApi } from '../lib/hooks';
-import { formatDate, formatNumber, formatPercent } from '../lib/format';
+import { emotionLabel, formatDate, formatNumber, formatPercent } from '../lib/format';
 
 function isoDaysAgo(days: number): string {
   const date = new Date();
@@ -53,7 +53,7 @@ export function Reports() {
         <div className="toolbar">
           <h2>生成报告</h2>
           <span className="grow" />
-          <span style={{ fontSize: 12, color: '#a2b8af' }}>区间最长 92 天；已保存的报告会在下方列表出现。</span>
+          <span style={{ fontSize: 13, color: 'var(--admin-muted)' }}>区间最长 92 天；已保存的报告会在下方列表出现。</span>
         </div>
         <div className="toolbar" style={{ marginTop: 12 }}>
           <select className="admin-select" style={{ width: 190 }} value={areaId} onChange={(event) => setAreaId(event.target.value)}>
@@ -65,13 +65,13 @@ export function Reports() {
             ))}
           </select>
           <input className="admin-input" style={{ width: 160 }} type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          <span style={{ color: '#a2b8af' }}>至</span>
+          <span style={{ color: 'var(--admin-muted)' }}>至</span>
           <input className="admin-input" style={{ width: 160 }} type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#9fb2c9' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--admin-muted)' }}>
             <input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} />
             环比
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#9fb2c9' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--admin-muted)' }}>
             <input type="checkbox" checked={save} onChange={(event) => setSave(event.target.checked)} />
             保存
           </label>
@@ -139,22 +139,23 @@ export function Reports() {
 function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => void }) {
   const payload = report.payload;
   const trendOption = useMemo<EChartsOption>(() => ({
-      grid: { left: 40, right: 48, top: 30, bottom: 28 },
+      grid: { left: 10, right: 10, top: 40, bottom: 8, containLabel: true },
+      legend: { top: 0, textStyle: { color: chartColors.label } },
       tooltip: { trigger: 'axis' },
-      xAxis: { type: 'category', data: (payload.trend ?? []).map((item) => item.date.slice(5)), axisLabel: { color: '#a2b8af' } },
+      xAxis: { type: 'category', data: (payload.trend ?? []).map((item) => item.date.slice(5)), axisLabel: { color: chartColors.label } },
       yAxis: [
-        { type: 'value', axisLabel: { color: '#a2b8af' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } } },
-        { type: 'value', max: 100, axisLabel: { color: '#a2b8af', formatter: '{value}%' }, splitLine: { show: false } },
+        { type: 'value', axisLabel: { color: chartColors.label }, splitLine: { lineStyle: { color: chartColors.grid } } },
+        { type: 'value', min: 0, max: 100, axisLabel: { color: chartColors.label, formatter: '{value}%' }, splitLine: { show: false } },
       ],
       series: [
-        { name: '提问数', type: 'bar', barWidth: 14, itemStyle: { color: '#538878', borderRadius: [3, 3, 0, 0] }, data: (payload.trend ?? []).map((item) => item.questions) },
+        { name: '提问数', type: 'bar', barWidth: 14, itemStyle: { color: chartColors.green, borderRadius: [3, 3, 0, 0] }, data: (payload.trend ?? []).map((item) => item.questions) },
         {
           name: '满意度',
           type: 'line',
           yAxisIndex: 1,
           smooth: true,
           symbolSize: 6,
-          itemStyle: { color: '#eac587' },
+          itemStyle: { color: chartColors.amber },
           data: (payload.trend ?? []).map((item) => (item.satisfaction_rate == null ? null : Math.round(item.satisfaction_rate * 1000) / 10)),
         },
       ],
@@ -184,12 +185,12 @@ function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => 
             <h2>知识盲区（分类）</h2>
             <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
               {payload.categories.map((item) => (
-                <div key={item.name} style={{ display: 'flex', gap: 8, fontSize: 12.5 }}>
+                <div key={item.name} style={{ display: 'flex', gap: 8, fontSize: 13 }}>
                   <span style={{ width: 90 }}>{item.name}</span>
-                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.06)', borderRadius: 4 }}>
-                    <div style={{ width: `${Math.min(100, item.share * 100)}%`, height: 8, background: '#71b399', borderRadius: 4 }} />
+                  <div style={{ flex: 1, background: 'var(--admin-line)', borderRadius: 4 }}>
+                    <div style={{ width: `${Math.min(100, item.share * 100)}%`, height: 8, background: chartColors.green, borderRadius: 4 }} />
                   </div>
-                  <span style={{ width: 46, textAlign: 'right', color: '#a2b8af' }}>{formatPercent(item.share)}</span>
+                  <span style={{ width: 46, textAlign: 'right', color: 'var(--admin-muted)' }}>{formatPercent(item.share)}</span>
                 </div>
               ))}
             </div>
@@ -198,15 +199,15 @@ function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => 
             <h2>游客情绪</h2>
             <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
               {payload.emotions.distribution.map((item) => (
-                <div key={item.emotion} style={{ display: 'flex', gap: 8, fontSize: 12.5 }}>
-                  <span style={{ width: 70 }}>{item.emotion}</span>
-                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.06)', borderRadius: 4 }}>
-                    <div style={{ width: `${payload.emotions.total ? (item.count / payload.emotions.total) * 100 : 0}%`, height: 8, background: '#f59e0b', borderRadius: 4 }} />
+                <div key={item.emotion} style={{ display: 'flex', gap: 8, fontSize: 13 }}>
+                  <span style={{ width: 70 }}>{emotionLabel(item.emotion)}</span>
+                  <div style={{ flex: 1, background: 'var(--admin-line)', borderRadius: 4 }}>
+                    <div style={{ width: `${payload.emotions.total ? (item.count / payload.emotions.total) * 100 : 0}%`, height: 8, background: chartColors.amber, borderRadius: 4 }} />
                   </div>
-                  <span style={{ width: 46, textAlign: 'right', color: '#a2b8af' }}>{item.count}</span>
+                  <span style={{ width: 46, textAlign: 'right', color: 'var(--admin-muted)' }}>{item.count}</span>
                 </div>
               ))}
-              <p style={{ fontSize: 12, color: '#a2b8af' }}>负面占比 {formatPercent(payload.emotions.negative_share)}</p>
+              <p style={{ fontSize: 13, color: 'var(--admin-muted)' }}>负面占比 {formatPercent(payload.emotions.negative_share)}</p>
             </div>
           </div>
         </div>
@@ -216,25 +217,25 @@ function ReportModal({ report, onClose }: { report: AdminReport; onClose: () => 
             <h2>高频问题</h2>
             <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
               {payload.hot_questions.slice(0, 10).map((item) => (
-                <div key={item.q} style={{ display: 'flex', gap: 8, fontSize: 12.5 }}>
+                <div key={item.q} style={{ display: 'flex', gap: 8, fontSize: 13 }}>
                   <span className="grow">{item.q}</span>
-                  <span style={{ color: '#a2b8af' }}>{item.count}</span>
+                  <span style={{ color: 'var(--admin-muted)' }}>{item.count}</span>
                 </div>
               ))}
             </div>
           </div>
           <div className="admin-card">
             <h2>路线偏好</h2>
-            <p style={{ fontSize: 12.5, color: '#9fb2c9', marginTop: 8 }}>选择次数：{payload.routes.selected}</p>
-            <p style={{ fontSize: 12.5, color: '#9fb2c9' }}>热门路线：{payload.routes.top_titles.join('、') || '—'}</p>
-            <p style={{ fontSize: 12.5, color: '#9fb2c9' }}>热门标签：{payload.routes.top_tags.join('、') || '—'}</p>
+            <p style={{ fontSize: 13, color: 'var(--admin-muted)', marginTop: 8 }}>选择次数：{payload.routes.selected}</p>
+            <p style={{ fontSize: 13, color: 'var(--admin-muted)' }}>热门路线：{payload.routes.top_titles.join('、') || '—'}</p>
+            <p style={{ fontSize: 13, color: 'var(--admin-muted)' }}>热门标签：{payload.routes.top_tags.join('、') || '—'}</p>
           </div>
         </div>
 
         {payload.suggestions?.length ? (
           <div className="admin-card">
             <h2>运营建议</h2>
-            <ul style={{ marginTop: 8, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 12.5, color: '#9fb2c9' }}>
+            <ul style={{ marginTop: 8, paddingLeft: 18, display: 'grid', gap: 6, fontSize: 13, color: 'var(--admin-muted)' }}>
               {payload.suggestions.map((text) => (
                 <li key={text}>{text}</li>
               ))}

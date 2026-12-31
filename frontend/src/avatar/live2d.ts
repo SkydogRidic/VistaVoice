@@ -1,3 +1,4 @@
+import { bindXiaojuan, XIAOJUAN } from './xiaojuan';
 import * as PIXI from 'pixi.js';
 import { Live2DModel, type Cubism4InternalModel } from 'pixi-live2d-display/cubism4';
 import { visitorFetch } from '../api/http';
@@ -48,6 +49,7 @@ export function createLive2dAvatar(options: {
 } = {}): DigitalHumanAdapter {
   const modelUrl = options.modelUrl || DEFAULT_AVATAR_PRESET.modelUrl;
   const lowQuality = options.quality === 'low';
+  const isXiaojuan = modelUrl === XIAOJUAN;
   let host: HTMLElement | null = null;
   let canvas: HTMLCanvasElement | null = null;
   let chip: HTMLDivElement | null = null;
@@ -180,9 +182,10 @@ export function createLive2dAvatar(options: {
     if (!app || !model || !host) return;
     const width = Math.max(1, app.renderer.width / app.renderer.resolution);
     const height = Math.max(1, app.renderer.height / app.renderer.resolution);
-    const portrait = host.closest('.visitor-shell');
+    const focus = host.closest<HTMLElement>('[data-framing]')?.dataset.framing;
+    const portrait = focus === 'portrait' || host.closest('.visitor-shell');
     model.anchor.set(0.5, portrait ? 0 : 1);
-    const zoom = portrait ? 1.65 : 0.98;
+    const zoom = focus === 'portrait' ? 2.6 : portrait ? 1.65 : 0.98;
     const scale = Math.min((width * zoom) / naturalWidth, (height * zoom) / naturalHeight);
     model.scale.set(scale);
     model.position.set(width / 2, portrait ? 0 : height - 2);
@@ -209,11 +212,16 @@ export function createLive2dAvatar(options: {
       let sum = 0;
       for (let index = 0; index < samples.length; index += 1) sum += samples[index] * samples[index];
       raw = Math.sqrt(sum / samples.length);
+    } else if (isXiaojuan && currentState === 'speaking') {
+      // Browser speech synthesis has no PCM stream to analyse.
+      raw = 0.04 * (1 + Math.sin(performance.now() / 58));
     }
     const target = raw < SILENCE_GATE ? 0 : raw;
     energy += (target - energy) * (target > energy ? 0.24 : 0.11);
-    const nextMouth = Math.min(1, Math.max(0, (energy - SILENCE_GATE) / MOUTH_RANGE));
-    mouthValue = nextMouth;
+    const nextMouth = isXiaojuan && activeAnalyser
+      ? Math.min(1, Math.sqrt(Math.max(0, raw - 0.008) / 0.19))
+      : Math.min(1, Math.max(0, (energy - SILENCE_GATE) / MOUTH_RANGE));
+    mouthValue = isXiaojuan ? mouthValue * 0.42 + nextMouth * 0.58 : nextMouth;
     const nextState = energy < SILENCE_GATE ? 'closed' : energy < 0.045 ? 'small' : energy < 0.085 ? 'medium' : 'large';
     mouthState = nextState;
     if (nextState !== lastMouthState) lastMouthState = nextState;
@@ -275,6 +283,9 @@ export function createLive2dAvatar(options: {
         const internal = model.internalModel as Cubism4InternalModel;
         internal.lipSync = false;
         if (modelUrl.endsWith('/haru_greeter_t05.model3.json')) initializeHaruPose(internal);
+        if (isXiaojuan) {
+          bindXiaojuan(internal, canvas, () => ({ state: currentState, emotion: currentEmotion, mouth: mouthValue }));
+        }
         app.stage.addChild(model);
         naturalWidth = Math.max(1, model.width);
         naturalHeight = Math.max(1, model.height);
@@ -298,13 +309,13 @@ export function createLive2dAvatar(options: {
     },
 
     setState(state: AvatarState): void {
+      if (isXiaojuan && state === 'speaking' && !activeAnalyser && currentState !== 'speaking') startSpeakingMotion();
       currentState = state;
       if (state === 'idle' && !activeAnalyser && ready) startIdleMotion();
     },
 
     setEmotion(emotion: Emotion): void {
       currentEmotion = emotion;
-      void currentEmotion;
     },
 
     async speak(payload: SpeakPayload): Promise<void> {
@@ -323,7 +334,9 @@ export function createLive2dAvatar(options: {
             const controller = new AbortController();
             fetchAbort = controller;
             const voiceId = payload.voiceId || sceneContext?.voice?.id || '';
-            const response = await visitorFetch('/api/public/voice/answer', {
+            const response = payload.audioUrl
+              ? await fetch(payload.audioUrl, { signal: controller.signal })
+              : await visitorFetch('/api/public/voice/answer', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -354,6 +367,7 @@ export function createLive2dAvatar(options: {
             const buffer = await audio.decodeAudioData(data.slice(0));
             if (seq !== speakSeq) return;
             if (audio.state === 'suspended') await audio.resume();
+            if (seq !== speakSeq || destroyed) return;
             const source = audio.createBufferSource();
             const analyserNode = audio.createAnalyser();
             analyserNode.fftSize = 1024;

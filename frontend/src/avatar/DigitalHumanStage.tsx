@@ -1,6 +1,8 @@
+import { XIAOJUAN } from './xiaojuan';
 import { useEffect, useRef, useState } from 'react';
 import { mediaUrl } from '../api/http';
 import { createDigitalHuman, digitalHumanKindLabel, resolveDigitalHumanKind } from './registry';
+import { speakLocal, speakScene, type Guide } from '../visitor/portalGuide';
 import { resolveAvatarPreset } from './presets';
 import type { AvatarSceneContext, AvatarState, DigitalHumanAdapter, Emotion } from './types';
 
@@ -61,6 +63,7 @@ export interface DigitalHumanStageProps {
   showState?: boolean;
   /** 指定渲染器，缺省按 运行时切换 → VITE_DIGITAL_HUMAN → placeholder 解析 */
   kind?: string;
+  guide?: Guide;
 }
 
 /**
@@ -80,8 +83,10 @@ export function DigitalHumanStage({
   badge,
   className,
   showState = true,
-  kind,
+  guide,
+  kind = guide?.kind === 'xiaojuan' ? 'live2d' : guide?.kind,
 }: DigitalHumanStageProps) {
+  const isXiaojuan = guide?.kind === 'xiaojuan';
   const hostRef = useRef<HTMLDivElement | null>(null);
   const adapterRef = useRef<DigitalHumanAdapter | null>(null);
   const lastSpeakRef = useRef(0);
@@ -92,7 +97,7 @@ export function DigitalHumanStage({
     if (!scene || !hostRef.current) return;
     setFallback(null);
     const preset = resolveAvatarPreset(scene.appearance);
-    const modelUrl = scene.modelUrl || preset.modelUrl;
+    const modelUrl = isXiaojuan ? XIAOJUAN : scene.modelUrl || preset.modelUrl;
     const previewUrl = mediaUrl(scene.previewUrl || preset.previewUrl);
     const resolved = resolveDigitalHumanKind(kind);
     if (resolved === 'live2d' && !supportsWebGL()) {
@@ -135,7 +140,7 @@ export function DigitalHumanStage({
       if (adapterRef.current === adapter) adapterRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind]);
+  }, [scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind, isXiaojuan]);
 
   useEffect(() => {
     adapterRef.current?.setState(state);
@@ -147,7 +152,7 @@ export function DigitalHumanStage({
 
   useEffect(() => {
     adapterRef.current?.setVolume?.(volume);
-  }, [volume, scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind]);
+  }, [volume, scene?.areaId, scene?.avatarName, scene?.appearance, scene?.voice?.id, scene?.voice?.provider, scene?.voice?.speaker_id, kind, isXiaojuan]);
 
   useEffect(() => {
     if (!speakRequest) {
@@ -174,14 +179,19 @@ export function DigitalHumanStage({
       onSpeakStart?.();
     };
     const isCurrent = () => token === speakTokenRef.current;
-    adapter
-      .speak({
+    const controller = new AbortController();
+    const opts = { text: speakRequest.text, speed: speakRequest.speed, volume, voice: guide?.voice ?? '',
+      onStart: markStarted, signal: controller.signal };
+    const playback = opts.voice ? speakLocal(opts)
+      : guide?.kind === 'placeholder' && scene ? speakScene(scene.areaId, opts)
+      : adapter.speak({
         text: speakRequest.text,
         speed: speakRequest.speed,
         voiceId: speakRequest.voiceId,
         areaId: speakRequest.areaId,
         onPlaybackStart: markStarted,
-      })
+      });
+    playback
       .then(() => {
         if (!isCurrent()) return;
         markStarted();
@@ -192,6 +202,10 @@ export function DigitalHumanStage({
         onSpeakError?.(error instanceof Error ? error.message : String(error));
         onSpeakEnd?.();
       });
+    return () => {
+      speakTokenRef.current++;
+      controller.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speakRequest?.id]);
 
@@ -200,7 +214,7 @@ export function DigitalHumanStage({
   const activeKind = resolveDigitalHumanKind(kind);
   const preset = resolveAvatarPreset(scene?.appearance);
   const badgeText =
-    badge ?? (activeKind === 'placeholder'
+    badge ?? (isXiaojuan ? 'Live2D · 山水小娟' : activeKind === 'placeholder'
       ? '数字人接入预留位 · placeholder'
       : activeKind === 'live2d' ? `Live2D · ${preset.title}` : `渲染器 · ${digitalHumanKindLabel(activeKind)}`);
 

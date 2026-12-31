@@ -1,0 +1,176 @@
+.portal-return { display: none; }
+.visitor-header .user-chip b { max-width: 7em; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 1180px) {
+  .portal-return { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+}
+@media (min-width: 951px) and (max-width: 1439px) {
+  .visitor-header { padding-inline: 2vw; }
+  .visitor-header .visitor-nav { gap: 18px; }
+  .visitor-header .header-actions { gap: 12px; }
+  .visitor-header .admin-link span { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1099px) {
+  .visitor-header .guide-brand > span { display: none; }
+  .visitor-header .user-chip b { max-width: 5em; }
+}
+@media (min-width: 761px) and (max-width: 890px) and (orientation: landscape) {
+  .visitor-header .visitor-nav svg { display: none; }
+}
+.portal {
+  min-height: 100dvh; padding: 0 5.6vw 5vh; background: #f9f8f3; color: #1e322f;
+  font-family: "Microsoft YaHei", var(--font); line-height: 1.5;
+}
+:where(.portal) button:where(:not(.btn)) { border: 0; background: none; padding: 0; color: inherit; font-size: inherit; }
+.portal header, .portal header a, .portal header button, .portal-logo, .portal-intro, .portal-intro label,
+.portal-filters, .poster-title small, .poster-go, .immersive-place, .immersive-actions, .immersive-actions button,
+.immersive footer, .immersive footer button, .portal-strip, .guide-options label, .guide-buttons,
+.guide-preview-title, .guide-sample button { display: flex; align-items: center; }
+.portal header nav { display: flex; gap: 24px; }
+.portal header {
+  height: clamp(78px, 11vh, 110px); justify-content: space-between;
+  border-bottom: 1px solid #19392f29; font-size: 15px;
+}
+.portal header a, .portal header button { gap: 8px; min-height: 44px; }
+.portal-logo { font: bold 27px Arial; gap: 10px; letter-spacing: -1px; }
+.gallery-home .portal-logo svg, .portal-intro h1 span { color: #137757; }
+.portal-logo small { font: bold 16px "Microsoft YaHei", sans-serif; letter-spacing: 1px; margin-left: 4px; }
+.portal-intro { align-items: end; justify-content: space-between; margin: 7vh 0 5vh; }
+.portal-intro h1 { font-size: clamp(36px,3.6vw,68px); letter-spacing: .04em; font-weight: bold; }
+.portal-intro p { color: #61726b; font-size: 17px; margin-top: 14px; letter-spacing: .04em; }
+.portal-intro label {
+  gap: 10px; padding: 0 18px; border-radius: 40px; background: white;
+  border: 1px solid #d8ded8; color: #51645f; height: 52px; width: min(28vw,290px);
+}
+.portal-intro label:focus-within { outline: 2px solid var(--pine); }
+.portal-intro input { border: 0; width: 100%; font-size: 16px; outline: none; min-width: 0; }
+.portal-filters { gap: 12px; margin-bottom: 26px; flex-wrap: wrap; }
+.portal .portal-filters button {
+  font-size: 15px; min-height: 42px; padding: 0 20px; border-radius: 30px; border: 1px solid #d1d8d2;
+}
+.portal-filters button:hover { background: #e9efeb; }
+.portal-filters button[aria-pressed=true] { background: #1c453a; color: white; border-color: #1c453a; }
+.portal-filters span { margin-left: auto; color: #52635e; font-size: 15px; }
+.portal-grid { display: grid; gap: clamp(15px,1.8vw,32px); }
+.portal-poster {
+  --pad: clamp(20px,2vw,36px); position: relative; isolation: isolate; overflow: hidden;
+  height: clamp(320px,51vh,670px); border-radius: 22px; padding: var(--pad); color: white;
+  display: flex; flex-direction: column; align-items: start; justify-content: space-between;
+}
+.portal-art, .portal-strip button {
+  background: linear-gradient(140deg,#63978c,#143e3c) 10% center / cover;
+}
+.portal-art { position: absolute; inset: 0; z-index: -1; transition: transform .4s; }
+.portal-poster:hover .portal-art { transform: scale(1.04); }
+.portal-art::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(0deg,#071e20ed,transparent 53%);
+}
+.portal-tag { color: #1d332c; border-radius: 40px; background: #fffffff0; padding: 6px 15px; font-size: 14px; }
+.poster-title { padding-right: 50px; }
+.poster-title small { gap: 4px; font-size: 14px; }
+.poster-title strong { display: block; font-size: clamp(21px,2.25vw,40px); margin-top: 5px; }
+.poster-go {
+  position: absolute; bottom: var(--pad); right: var(--pad); border-radius: 50%; background: #fffffff0;
+  justify-content: center; color: #162e2e; width: clamp(36px,3.8vw,57px); aspect-ratio: 1;
+}
+.portal-notice { padding: 16vh 0; text-align: center; }
+.portal-notice a, .portal-notice button { display: block; margin: 16px auto; text-decoration: underline; }
+
+.portal.immersive {
+  isolation: isolate; position: relative; background: #152a26; color: white;
+  display: flex; flex-direction: column; padding-bottom: 0;
+}
+.immersive .portal-art::after {
+  background: linear-gradient(#071a20b0,transparent 23%,transparent 50%,#081f23bd),
+    linear-gradient(270deg,#122025e6,#122025a8 42%,transparent 73%);
+}
+.immersive header, .immersive footer { border-color: #ffffff47; }
+.immersive-copy { margin: auto 0 auto auto; width: max(40%,380px); padding: 40px 0; }
+.immersive-place { gap: 10px; font-size: 15px; letter-spacing: 1px; }
+.immersive-place svg { color: var(--scene-color); }
+.immersive h1 { font-size: clamp(48px,5.7vw,104px); letter-spacing: .04em; margin: 14px 0; font-weight: bold; }
+.immersive-copy p { white-space: pre-line; line-height: 1.9; letter-spacing: 1px; font-size: 18px; }
+.immersive-tags { display: flex; gap: 10px; margin-top: 24px; }
+.immersive-tags span {
+  font-size: 14px; background: #04151451; backdrop-filter: blur(12px); padding: 6px 14px;
+  border-radius: 30px; border: 1px solid #fff5;
+}
+.immersive-actions { gap: 14px; margin-top: 32px; }
+.portal .immersive-actions button {
+  gap: 10px; border-radius: 36px; padding: 0 clamp(16px,1.65vw,30px); min-height: 56px;
+  background: #07211d45; border: 1px solid #fffc; font-size: 16px; transition: transform .2s;
+}
+.portal .immersive-actions button:first-child {
+  gap: 22px; font-weight: bold; color: #102e2d; background: var(--scene-color); border-color: transparent;
+}
+.immersive-actions button:hover { transform: translateY(-3px); }
+.guide-current { margin-top: 15px; font-size: 14px; color: var(--scene-color); }
+.immersive footer { padding: 3vh 0 4.5vh; border-top: 1px solid #fff4; gap: 12px; }
+.portal-strip { gap: 18px; overflow-x: auto; padding: 6px; margin: -6px; }
+.portal .portal-strip button {
+  flex: 0 0 102px; height: 60px; border-radius: 8px; opacity: .78;
+  background-color: #28594f; background-size: cover; background-position: 10% center;
+}
+.portal-strip button[aria-pressed=true] { opacity: 1; outline: 2px solid var(--scene-color); outline-offset: 3px; }
+.portal-strip button:hover { opacity: 1; }
+.portal-strip button:focus-visible { box-shadow: inset 0 0 0 3px white; }
+.portal-count { margin: 0 12px 0 auto; font: 25px Georgia; white-space: nowrap; }
+.portal-count small { font-size: 16px; margin-left: 7px; }
+.portal footer > button {
+  justify-content: center; width: 46px; height: 46px; border-radius: 50%; border: 1px solid #fff8; flex: none;
+}
+.portal footer > button:hover { background: #fff3; }
+@media (prefers-reduced-motion: no-preference) {
+  .portal-expand { animation: cover-expand .45s cubic-bezier(.23,.7,.26,1); }
+  .immersive-copy { animation: cover-copy .42s .12s ease both; }
+  @keyframes cover-expand { from { clip-path: var(--cover-start, inset(0)); } to { clip-path: inset(0); } }
+  @keyframes cover-copy { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+}
+
+.guide-picker {
+  width: min(870px,93vw); max-height: 94vh; padding: 0; background: #fffefa; color: var(--ink);
+  border: 0; border-radius: 24px; box-shadow: 0 24px 80px #061c2370;
+}
+.guide-picker::backdrop { background: #041c2380; backdrop-filter: blur(9px); }
+.guide-panels { display: grid; grid-template-columns: 44% 56%; }
+.guide-preview {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 480px;
+  background: linear-gradient(165deg,#fffdf1aa,#e0f0e999),var(--cover-art) 33% center/cover, #d6e4dc;
+}
+.guide-preview-title { position: absolute; top: 27px; left: 25px; gap: 6px; font-size: 14px; color: #194039; }
+.guide-preview .stage-card {
+  position: absolute; inset: 58px 0 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+.guide-preview .stage-frame { height: 100%; }
+.guide-preview .stage-card[data-dh-kind="placeholder"] { bottom: 42px; }
+.guide-preview .stage-card::after, .guide-preview .stage-badge, .guide-preview .dh-chip[data-tone=online] { display: none; }
+.guide-sample {
+  position: absolute; bottom: 0; width: 100%; padding: 62px 14px 27px;
+  background: linear-gradient(transparent,#f9f9eff2 39%,#f9f9ef); text-align: center; font-size: 15px;
+}
+.guide-sample .guide-listen {
+  gap: 8px; padding: 10px 24px; background: white; margin: 14px auto 0;
+  border-radius: 28px; color: var(--pine-dk); border: 1px solid #28594f42; font-size: 15px;
+}
+.guide-options { padding: 34px 36px 28px; position: relative; display: flex; flex-direction: column; }
+.guide-options .guide-close { position: absolute; right: 19px; top: 16px; width: 42px; height: 42px; font-size: 26px; }
+.guide-options h2 { font-size: 26px; }
+.guide-options p { color: var(--muted); margin-top: 6px; font-size: 14px; }
+.guide-options fieldset { margin: 22px 0 0; border: 0; padding: 0; min-width: 0; }
+.guide-options legend { margin-bottom: 10px; font-weight: 600; padding: 0; }
+.guide-looks, .guide-voices { display: grid; gap: 9px; }
+.guide-looks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.guide-options .guide-looks label { gap: 6px; padding: 11px 8px; font-size: 14px; }
+.guide-voices { max-height: 216px; overflow: auto; }
+.guide-options label {
+  gap: 11px; padding: 11px 14px; font-size: 15px; line-height: 1.35; cursor: pointer;
+  border: 1px solid #d7e0da; border-radius: 12px; background: white;
+}
+.guide-options input { accent-color: var(--pine); width: 16px; height: 16px; flex: none; margin: 0; }
+.guide-options label:has(:checked) { border-color: #42816e; background: #edf5f0; color: var(--pine-dk); }
+.guide-options label:hover, .guide-sample .guide-listen:hover { border-color: var(--pine); }
+.guide-options small { display: block; font-size: 12px; color: #54675f; margin: 3px 0 0 auto; }
+.guide-voices small { white-space: nowrap; margin-top: 0; }
+.guide-message { min-height: 34px; padding-top: 7px; font-size: 13px; color: #994728; }
+.guide-buttons { margin-top: auto; justify-content: flex-end; gap: 12px; }
+.guide-buttons button { min-width: 100px; }

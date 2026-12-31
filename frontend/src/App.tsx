@@ -17,6 +17,7 @@ import { ServerSettingsPage } from './components/ServerSettings';
 import { isCapacitorNative } from './api/http';
 import { hasCompletedSetup } from './visitor/onboarding';
 
+const XiaojuanPreview = lazy(() => import('./visitor/XiaojuanPreview'));
 const Dashboard = lazy(() => import('./admin/Dashboard').then(m => ({ default: m.Dashboard })));
 const Knowledge = lazy(() => import('./admin/Knowledge').then(m => ({ default: m.Knowledge })));
 const Imports = lazy(() => import('./admin/Imports').then(m => ({ default: m.Imports })));
@@ -55,6 +56,8 @@ export function App() {
     <Suspense fallback={<div role="status" style={{ padding: 32 }}>正在加载页面…</div>}>
       <Routes>
         <Route path="/" element={<RootEntry />} />
+        <Route path="/xiaojuan" element={<XiaojuanPreview />} />
+        <Route path="/scene/:sceneId" element={<RootEntry />} />
         <Route path="/settings/server" element={<ServerSettingsPage />} />
         {/* 旧书签：游客端联调台已收进管理端「数字人」页。 */}
         <Route path="/visitor/avatar-lab" element={<Navigate to="/admin/avatar" replace />} />

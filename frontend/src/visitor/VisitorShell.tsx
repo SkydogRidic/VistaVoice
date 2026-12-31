@@ -18,8 +18,8 @@ import {
   buildGuideConfig, clearLocalGuide, readLocalGuide, sameGuide, writeLocalGuide,
 } from './guideStorage';
 import { isOnboarded, readSelectedScene, writeSelectedScene } from './onboarding';
-
-const SCENE_KEY = 'xj.scene';
+import { readGuide } from './portalGuide';
+import { SCENE_KEY } from './sceneKey';
 
 export function VisitorShell() {
   useTheme('visitor');
@@ -195,6 +195,7 @@ export function VisitorShell() {
     };
   }, []);
 
+  const portalGuide = useMemo(() => scene && !isCapacitorNative() ? readGuide(scene.id) : undefined, [scene]);
   const sessionId = useSessionId(scene?.id ?? null);
   // 已缓存的景区背景图用 Cache Storage 的 blob 地址渲染，断网也能显示。
   const backgroundSrc = useCachedMediaUrl(scene?.background_url);
@@ -234,7 +235,7 @@ export function VisitorShell() {
 
   return (
     <VisitorContext.Provider value={{
-      scenes: scenes ?? [], scene, sessionId, setSceneId: switchScene, reloadScenes: reload,
+      scenes: scenes ?? [], scene, portalGuide, sessionId, setSceneId: switchScene, reloadScenes: reload,
       scenesLoading: loading, guide: resolvedGuide, guideOptions: guideOptionsState.data ?? null,
       guideBusy, applyGuide, reloadGuide,
     }}>
@@ -260,6 +261,7 @@ export function VisitorShell() {
             <NavLink to="/visitor/me"><Icon name="user"/>我的</NavLink>
           </nav>
           <div className="header-actions">
+            {!isCapacitorNative() && <NavLink to="/" className="portal-return"><Icon name="grid" size={16}/>景区列表</NavLink>}
             {user ? (
               <span className="user-chip">
                 <b>{user.username}</b>

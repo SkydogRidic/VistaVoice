@@ -1,0 +1,87 @@
+{
+  "Version": 3,
+  "Parameters": [
+    {
+      "Id": "ParamBreath",
+      "GroupId": "",
+      "Name": "Breath"
+    },
+    {
+      "Id": "ParamAngleZ",
+      "GroupId": "",
+      "Name": "AngleZ"
+    },
+    {
+      "Id": "ParamAngleX",
+      "GroupId": "",
+      "Name": "AngleX"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "GroupId": "",
+      "Name": "EyeLOpen"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "GroupId": "",
+      "Name": "EyeROpen"
+    },
+    {
+      "Id": "ParamEyeBallX",
+      "GroupId": "",
+      "Name": "EyeBallX"
+    },
+    {
+      "Id": "ParamBrowY",
+      "GroupId": "",
+      "Name": "BrowY"
+    },
+    {
+      "Id": "ParamMouthOpenY",
+      "GroupId": "",
+      "Name": "MouthOpenY"
+    },
+    {
+      "Id": "ParamMouthForm",
+      "GroupId": "",
+      "Name": "MouthForm"
+    },
+    {
+      "Id": "ParamHairBack",
+      "GroupId": "",
+      "Name": "HairBack"
+    },
+    {
+      "Id": "ParamArmL",
+      "GroupId": "",
+      "Name": "ArmL"
+    },
+    {
+      "Id": "ParamOrb",
+      "GroupId": "",
+      "Name": "Orb"
+    },
+    {
+      "Id": "ParamSleeve",
+      "GroupId": "",
+      "Name": "Sleeve"
+    },
+    {
+      "Id": "ParamTassel",
+      "GroupId": "",
+      "Name": "Tassel"
+    },
+    {
+      "Id": "ParamSkirt",
+      "GroupId": "",
+      "Name": "Skirt"
+    }
+  ],
+  "ParameterGroups": [],
+  "Parts": [
+    {
+      "Id": "PartRoot",
+      "Name": "Xiaojuan"
+    }
+  ]
+}

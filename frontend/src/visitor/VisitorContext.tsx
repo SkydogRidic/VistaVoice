@@ -1,9 +1,12 @@
 import { createContext, useContext } from 'react';
 import type { GuideComboInput, GuideConfig, GuideOptions, Scene } from '../api/types';
+import type { Guide } from './portalGuide';
 
 export interface VisitorContextValue {
   scenes: Scene[];
   scene: Scene | null;
+  /** PR15 桌面景区页“选择讲解员”的本机预览搭配（仅浏览器桌面使用）；原生端为空。 */
+  portalGuide?: Guide;
   sessionId: string;
   setSceneId: (areaId: string) => void;
   reloadScenes: () => void;

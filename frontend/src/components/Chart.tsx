@@ -2,6 +2,16 @@ import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts';
 import type { EChartsOption } from 'echarts';
 
+// Canvas 图表需要具体色值，三个运营视图共用同一套标注和数据色。
+export const chartColors = {
+  label: '#405c55',
+  grid: '#dce6e2',
+  axis: '#91a9a1',
+  green: '#16785f',
+  amber: '#b36812',
+  blue: '#346eaf',
+};
+
 export interface ChartProps {
   option: EChartsOption;
   height?: number;
@@ -27,7 +37,9 @@ export function Chart({ option, height = 260, className }: ChartProps) {
 
   useEffect(() => {
     chartRef.current?.setOption({
-      color: ['#91d6b4', '#dfbc81', '#83bcd2', '#cf9486', '#b4b5e2', '#a8c376'],
+      animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      color: [chartColors.green, chartColors.amber, chartColors.blue, '#b35761', '#7861a4', '#688533'],
+      textStyle: { color: chartColors.label, fontSize: 13 },
       ...option,
     }, true);
   }, [option]);

@@ -17,6 +17,8 @@ const paths = {
   clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
   book: 'M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
   menu: 'M3 5h18M3 12h18M3 19h18', chart: 'M4 3v17h17M9 15V9m5 6V5m5 10v-4',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
+  prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7',
   grid: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
   panel: 'M3 4h18v16H3Zm6 0v16', ticket: 'M2 6h20v4a2 2 0 1 0 0 4v4H2v-4a2 2 0 1 0 0-4Zm13 0v2m0 3v2m0 3v2',
 };

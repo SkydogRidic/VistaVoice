@@ -10,13 +10,15 @@ page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
 
 await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
 if (new URL(page.url()).pathname !== '/') throw new Error(`入口页被自动跳转了：${page.url()}`);
-const choices = await page.locator('.entry-choice').allInnerTexts();
-if (choices.length !== 2 || !choices.some((text) => text.includes('游客端')) || !choices.some((text) => text.includes('管理员端'))) {
+await page.locator('.portal-poster').first().waitFor();
+const choices = await page.locator('.gallery-home header a').allInnerTexts();
+if (!choices.some((text) => text.includes('服务器设置')) || !choices.some((text) => text.includes('管理员登录'))) {
   throw new Error(`入口选择不完整：${JSON.stringify(choices)}`);
 }
 await page.screenshot({ path: 'test-output/35-entry-page.png' });
 
-await page.getByRole('link', { name: /进入游客端/ }).click();
+await page.locator('.portal-poster').first().click();
+await page.getByRole('button', { name: '开启导览' }).click();
 await page.waitForURL('**/visitor/welcome');
 if (await page.locator('.lab-entry').count()) throw new Error('游客端仍然暴露旧联调台入口');
 

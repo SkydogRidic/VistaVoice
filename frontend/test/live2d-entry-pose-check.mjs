@@ -19,7 +19,7 @@ try {
     await route.continue();
   });
   await page.goto(process.env.BASE_URL ?? 'http://127.0.0.1:5174');
-  await page.locator('.entry-choice.visitor').waitFor();
+  await page.locator('#cover-lingshan').click();
   await page.evaluate(async () => {
     // 在 Vite 开发服务器加载的同一个模块上观察绘制，不修改模型或动作参数。
     const resource = performance.getEntriesByType('resource').find(r => r.name.includes('pixi-live2d-display_cubism4.js'));
@@ -60,10 +60,10 @@ try {
     assert.ok(entry.frames > 1);
     assert.equal(entry.invalid, 0, name + ' 出现非待机手臂姿势');
   };
-  await checkEntry('进入首页', () => page.locator('.entry-choice.visitor').click());
+  await checkEntry('进入首页', () => page.getByRole('button', { name: '开启导览' }).click());
   await checkEntry('切换对话', () => page.locator('.visitor-nav a[href$="/chat"]').click());
-  await page.setViewportSize({ width: 390, height: 844 });
   await checkEntry('切换景区', () => page.locator('.scene-picker select').selectOption('nianhuawan'));
+  await page.setViewportSize({ width: 390, height: 844 });
   await checkEntry('返回首页', () => page.locator('.visitor-nav a[href$="/welcome"]').click());
   assert.deepEqual(errors, []);
 } finally {

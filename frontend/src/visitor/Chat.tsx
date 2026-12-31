@@ -83,7 +83,7 @@ function turnsToMessages(turns: ChatHistoryTurn[]): ChatMsg[] {
 }
 
 export function Chat() {
-  const { scene, sessionId: contextSessionId, guide } = useVisitor();
+  const { scene, sessionId: contextSessionId, guide, portalGuide } = useVisitor();
   const { user } = useVisitorAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -789,6 +789,7 @@ export function Chat() {
       <div className="chat-grid">
         <div className="portrait">
           <DigitalHumanStage
+            guide={portalGuide}
             scene={{
               areaId: scene.id,
               areaName: scene.name,
@@ -815,7 +816,7 @@ export function Chat() {
               <button disabled={busy || !lastAssistant?.text} onClick={() => speakAgain(speakSpeed)}>
                 <Icon name="replay" size={18}/>{messages.length === 1 ? '听问候' : '再听一遍'}
               </button>}
-            {resolveDigitalHumanKind() === 'live2d' && <label className="volume"><Icon name="sound" size={18}/>
+            {(portalGuide || resolveDigitalHumanKind() === 'live2d') && <label className="volume"><Icon name="sound" size={18}/>
               <input aria-label="讲解音量" type="range" min="0" max="1" step="0.05" value={volume} onChange={e => setVolume(Number(e.target.value))}/>
             </label>}
           </div>

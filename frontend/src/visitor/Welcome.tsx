@@ -8,7 +8,7 @@ import { useVisitor } from './VisitorContext';
 import { DEFAULT_AVATAR_PRESET } from '../avatar/presets';
 
 export function Welcome() {
-  const { scene, guide } = useVisitor();
+  const { scene, guide, portalGuide } = useVisitor();
   const navigate = useNavigate();
   const { data: attractions } = useApi(() => (scene ? publicApi.attractions(scene.id) : Promise.resolve([])), [scene?.id]);
 
@@ -32,6 +32,7 @@ export function Welcome() {
         </div>
         <div className="home-stage">
           <DigitalHumanStage
+            guide={portalGuide}
             scene={{
               areaId: scene.id,
               areaName: scene.name,
